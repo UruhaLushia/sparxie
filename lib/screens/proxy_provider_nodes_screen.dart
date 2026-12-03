@@ -7,10 +7,13 @@ import '../error_format.dart';
 import '../rust_api.dart' as rust;
 import '../controller_view_state.dart';
 import '../widgets/active_listenable_builder.dart';
+import '../widgets/app_background.dart';
 import '../widgets/compact_controls.dart';
 import '../widgets/desktop_title_bar.dart';
 import '../widgets/proxy_node_tile.dart';
 import '../widgets/route_app_bar.dart';
+import '../widgets/section_panel.dart';
+import '../widgets/status_feedback.dart';
 
 typedef _WindowRequest = ({
   int offset,
@@ -48,6 +51,7 @@ class _ProxyProviderNodesScreenState extends State<ProxyProviderNodesScreen> {
   static const _overscanRows = 3;
 
   final _scrollController = ScrollController();
+  final _filterController = TextEditingController();
   List<ProxyMember> _nodes = const [];
   Timer? _filterTimer;
   String _query = '';
@@ -77,6 +81,15 @@ class _ProxyProviderNodesScreenState extends State<ProxyProviderNodesScreen> {
       if (_scrollController.hasClients) _scrollController.jumpTo(0);
       _requestWindow(0, _initialLimit, showLoading: true);
     });
+  }
+
+  void _clearFilter() {
+    _filterController.clear();
+    _filterTimer?.cancel();
+    _filterTimer = null;
+    _query = '';
+    if (_scrollController.hasClients) _scrollController.jumpTo(0);
+    _requestWindow(0, _initialLimit, showLoading: true);
   }
 
   void _requestWindow(int offset, int limit, {bool showLoading = false}) {
@@ -160,9 +173,8 @@ class _ProxyProviderNodesScreenState extends State<ProxyProviderNodesScreen> {
     final message = formatError(error);
     setState(() => _error = message);
     if (_nodes.isNotEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('刷新节点失败：$message')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('刷新节点失败：$message')));
     }
   }
 
@@ -176,7 +188,7 @@ class _ProxyProviderNodesScreenState extends State<ProxyProviderNodesScreen> {
   }
 
   void _ensureWindow() {
-    if (!_scrollController.hasClients || _filtered == 0) return;
+    if (_loading || !_scrollController.hasClients || _filtered == 0) return;
     final (offset, limit) = _visibleWindow();
     final desiredWindow = (offset: offset, limit: limit);
     final loadedEnd = _offset + _nodes.length;
@@ -189,7 +201,6 @@ class _ProxyProviderNodesScreenState extends State<ProxyProviderNodesScreen> {
         _windowGeneration++;
         _pendingWindow = null;
         _requestedWindow = desiredWindow;
-        if (_loading) setState(() => _loading = false);
       }
       return;
     }
@@ -225,8 +236,11 @@ class _ProxyProviderNodesScreenState extends State<ProxyProviderNodesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final countText = _query.isEmpty ? '$_total 个节点' : '$_filtered / $_total';
     return Scaffold(
+      backgroundColor: AppSurfaceTheme.of(context)
+          .pageColor(theme.colorScheme.surfaceContainerLowest),
       appBar: AppRouteAppBar(
         child: AppBar(
           leading: AppRouteAppBar.leadingOf(context),
@@ -245,15 +259,18 @@ class _ProxyProviderNodesScreenState extends State<ProxyProviderNodesScreen> {
                 children: [
                   Expanded(
                     child: CompactSearchField(
+                      controller: _filterController,
                       hintText: '搜索节点名称或类型',
                       onChanged: _onFilterChanged,
+                      onClear: _clearFilter,
                     ),
                   ),
                   const SizedBox(width: 12),
                   Text(
                     countText,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontFeatures: kTabularFigures,
                     ),
                   ),
                 ],
@@ -272,69 +289,62 @@ class _ProxyProviderNodesScreenState extends State<ProxyProviderNodesScreen> {
     }
     final error = _error;
     if (error != null && _nodes.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(error, textAlign: TextAlign.center),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: () =>
-                    _requestWindow(0, _initialLimit, showLoading: true),
-                icon: const Icon(Icons.refresh),
-                label: const Text('重试'),
-              ),
-            ],
-          ),
+      return MaxWidthContent(
+        maxWidth: 560,
+        child: AppErrorBanner(
+          message: error,
+          margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          onRetry: () => _requestWindow(0, _initialLimit, showLoading: true),
         ),
       );
     }
     if (_filtered == 0) {
-      return Center(
-        child: Text(
-          _total == 0 ? '暂无节点' : '没有匹配的节点',
-          style: Theme.of(context).textTheme.bodyMedium,
-        ),
-      );
+      return _total == 0
+          ? const AppEmptyState(icon: Icons.dns_outlined, title: '暂无节点')
+          : const AppEmptyState(
+              icon: Icons.search_off_rounded,
+              title: '没有匹配的节点',
+              subtitle: '尝试调整或清空搜索词',
+            );
     }
     return LayoutBuilder(
       builder: (context, constraints) {
         WidgetsBinding.instance.addPostFrameCallback(
           (_) => mounted ? _updateColumns(constraints.maxWidth) : null,
         );
-        return GridView.builder(
-          controller: _scrollController,
-          padding: EdgeInsets.fromLTRB(
-            16,
-            4,
-            16,
-            16 + MediaQuery.paddingOf(context).bottom,
-          ),
-          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-            maxCrossAxisExtent: 360,
-            mainAxisSpacing: 8,
-            crossAxisSpacing: 8,
-            mainAxisExtent: 64,
-          ),
-          itemCount: _filtered,
-          itemBuilder: (context, index) {
-            final member = _nodeAt(index);
-            if (member == null) return const _ProviderNodePlaceholder();
-            return ScrollDeferredContent(
-              key: ValueKey('${widget.providerKey}::${member.name}::$index'),
-              placeholder: const _ProviderNodePlaceholder(),
-              child: StandaloneProxyNodeTile(
-                member: member,
-                loadDetails: () => rust.controllerProxyDetail(
-                  target: widget.target,
-                  name: member.name,
+        return AppBackdropGroup(
+          child: GridView.builder(
+            controller: _scrollController,
+            padding: EdgeInsets.fromLTRB(
+              16,
+              4,
+              16,
+              16 + MediaQuery.paddingOf(context).bottom,
+            ),
+            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 360,
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              mainAxisExtent: 64,
+            ),
+            itemCount: _filtered,
+            itemBuilder: (context, index) {
+              final member = _nodeAt(index);
+              if (member == null) return const _ProviderNodePlaceholder();
+              return ScrollDeferredContent(
+                key: ValueKey('${widget.providerKey}::${member.name}::$index'),
+                placeholder: const _ProviderNodePlaceholder(),
+                child: StandaloneProxyNodeTile(
+                  member: member,
+                  loadDetails: () => rust.controllerProxyDetail(
+                    target: widget.target,
+                    name: member.name,
+                  ),
+                  onTestDelay: () => _testNode(member),
                 ),
-                onTestDelay: () => _testNode(member),
-              ),
-            );
-          },
+              );
+            },
+          ),
         );
       },
     );
@@ -361,6 +371,7 @@ class _ProxyProviderNodesScreenState extends State<ProxyProviderNodesScreen> {
     _windowGeneration++;
     _pendingWindow = null;
     _filterTimer?.cancel();
+    _filterController.dispose();
     _scrollController
       ..removeListener(_scheduleWindow)
       ..dispose();

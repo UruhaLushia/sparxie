@@ -4,8 +4,10 @@ import '../gamepad_navigation.dart';
 import '../controller_view_state.dart';
 import 'active_listenable_builder.dart';
 import 'app_background.dart';
+import 'compact_controls.dart';
 import 'pressable_scale.dart';
 import 'proxy_avatar.dart';
+import 'status_feedback.dart';
 import 'transient_animation.dart';
 
 class ProxyGroupHeader extends StatelessWidget {
@@ -25,11 +27,12 @@ class ProxyGroupHeader extends StatelessWidget {
   });
 
   static const double cardHeight = 52;
-  static const double searchRowExtent = 46;
   static const transitionDuration = Duration(milliseconds: 300);
 
-  static double extentFor({required bool searchOpen}) =>
-      cardHeight + 8 + (searchOpen ? searchRowExtent : 0);
+  static double extentFor({
+    required bool searchOpen,
+    double searchFieldHeight = 40,
+  }) => cardHeight + 8 + (searchOpen ? searchFieldHeight + 6 : 0);
 
   final ProxyGroup group;
   final bool showIcon;
@@ -49,7 +52,7 @@ class ProxyGroupHeader extends StatelessWidget {
     final surfaceTheme = AppSurfaceTheme.of(context);
     const radius = BorderRadius.all(Radius.circular(14));
     return ColoredBox(
-      color: surfaceTheme.pageColor(scheme.surface),
+      color: surfaceTheme.pageColor(scheme.surfaceContainerLowest),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
         child: Column(
@@ -140,45 +143,18 @@ class ProxyGroupHeader extends StatelessWidget {
             if (searchOpen)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
-                child: SizedBox(
-                  height: searchRowExtent - 6,
-                  child: AppSurfaceBackdrop(
-                    borderRadius: radius,
-                    child: Material(
-                      color: surfaceTheme.surfaceColor(
-                        scheme.surfaceContainerHighest.withValues(alpha: 0.7),
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: radius,
-                        side: surfaceTheme.outlineSide(
-                          scheme.outlineVariant.withValues(alpha: 0.5),
-                        ),
-                      ),
-                      child: TextField(
-                        controller: searchController,
-                        autofocus: true,
-                        onChanged: onSearchChanged,
-                        textAlignVertical: TextAlignVertical.center,
-                        style: Theme.of(context).textTheme.bodyMedium,
-                        decoration: const InputDecoration(
-                          isDense: true,
-                          filled: false,
-                          hintText: '搜索组内节点',
-                          border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                          prefixIcon: Icon(Icons.search, size: 18),
-                          prefixIconConstraints: BoxConstraints(
-                            minWidth: 36,
-                            minHeight: 36,
-                          ),
-                          contentPadding: EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 10,
-                          ),
-                        ),
-                      ),
-                    ),
+                child: AppSurfaceBackdrop(
+                  borderRadius: CompactControlTheme.textFieldOf(context)
+                      .borderRadius,
+                  child: CompactSearchField(
+                    controller: searchController,
+                    hintText: '搜索组内节点',
+                    autofocus: true,
+                    onChanged: onSearchChanged,
+                    onClear: () {
+                      searchController?.clear();
+                      onSearchChanged('');
+                    },
                   ),
                 ),
               ),
@@ -201,9 +177,8 @@ class ProxyGroupHeader extends StatelessWidget {
           children: [
             Text(
               group.name,
-              style: Theme.of(
-                context,
-              ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+              style: Theme.of(context).textTheme.titleSmall
+                  ?.copyWith(fontWeight: FontWeight.w600),
               overflow: TextOverflow.ellipsis,
             ),
             const SizedBox(height: 2),
@@ -229,6 +204,28 @@ class ProxyGroupHeader extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (group.memberCount > 0) ...[
+                  const SizedBox(width: 4),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 1.5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: scheme.secondaryContainer.withValues(alpha: 0.6),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      '${group.memberCount}',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: scheme.onSecondaryContainer,
+                        fontSize: 10,
+                        height: 1.4,
+                        fontFeatures: kTabularFigures,
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(width: 6),
                 Flexible(
                   child: Text(

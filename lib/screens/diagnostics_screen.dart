@@ -7,10 +7,12 @@ import '../error_format.dart';
 import '../rust_api.dart' as rust;
 import '../utils.dart';
 import '../widgets/active_listenable_builder.dart';
+import '../widgets/app_background.dart';
 import '../widgets/compact_controls.dart';
 import '../widgets/desktop_title_bar.dart';
 import '../widgets/route_app_bar.dart';
 import '../widgets/section_panel.dart';
+import '../widgets/status_feedback.dart';
 
 class DiagnosticsScreen extends StatelessWidget {
   const DiagnosticsScreen({super.key, required this.store});
@@ -87,6 +89,8 @@ class _DiagnosticsScreenState extends State<_DiagnosticsView> {
   Widget build(BuildContext context) {
     final target = _target;
     return Scaffold(
+      backgroundColor: AppSurfaceTheme.of(context)
+          .pageColor(Theme.of(context).colorScheme.surfaceContainerLowest),
       appBar: AppRouteAppBar(
         child: AppBar(
           leading: AppRouteAppBar.leadingOf(context),
@@ -97,40 +101,43 @@ class _DiagnosticsScreenState extends State<_DiagnosticsView> {
       ),
       body: SafeArea(
         bottom: false,
-        child: ListView(
-          padding: EdgeInsets.fromLTRB(
-            16,
-            16,
-            16,
-            16 + MediaQuery.paddingOf(context).bottom,
-          ),
-          children: [
-            MaxWidthContent(
-              maxWidth: 900,
-              child: _error != null || target == null
-                  ? SectionPanel(
-                      title: '状态',
-                      icon: Icons.network_check_outlined,
-                      child: _MessageBox(_error ?? '未连接后端', error: true),
-                    )
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _QualityPanel(
-                          key: ValueKey('quality|$_targetKey'),
-                          target: target,
-                          outbounds: _outbounds,
-                        ),
-                        const SizedBox(height: 16),
-                        _StunPanel(
-                          key: ValueKey('stun|$_targetKey'),
-                          target: target,
-                          outbounds: _outbounds,
-                        ),
-                      ],
-                    ),
+        child: AppBackdropGroup(
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              16,
+              16,
+              16 + MediaQuery.paddingOf(context).bottom,
             ),
-          ],
+            children: [
+              MaxWidthContent(
+                maxWidth: 900,
+                child: _error != null || target == null
+                    ? SectionPanel(
+                        groupBackdrop: true,
+                        title: '状态',
+                        icon: Icons.network_check_outlined,
+                        child: AppErrorBanner(message: _error ?? '未连接后端'),
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _QualityPanel(
+                            key: ValueKey('quality|$_targetKey'),
+                            target: target,
+                            outbounds: _outbounds,
+                          ),
+                          const SizedBox(height: 16),
+                          _StunPanel(
+                            key: ValueKey('stun|$_targetKey'),
+                            target: target,
+                            outbounds: _outbounds,
+                          ),
+                        ],
+                      ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -239,37 +246,27 @@ class _QualityPanelState extends State<_QualityPanel> {
   Widget build(BuildContext context) {
     final progress = _progress;
     return SectionPanel(
+      groupBackdrop: true,
       title: '网络质量测试',
       icon: Icons.speed_rounded,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextField(
+          Text('配置地址', style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 6),
+          CompactTextField(
             controller: _configCtl,
             enabled: !_running,
-            decoration: const InputDecoration(
-              labelText: '配置地址',
-              hintText: _defaultConfigUrl,
-            ),
+            decoration: const InputDecoration(hintText: _defaultConfigUrl),
           ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: _OutboundDropdown(
-                  value: _outbound,
-                  outbounds: widget.outbounds,
-                  enabled: !_running,
-                  onChanged: (v) => setState(() => _outbound = v),
-                ),
-              ),
-              const SizedBox(width: 12),
-              FilledButton.icon(
-                onPressed: _running ? _stop : _start,
-                icon: Icon(_running ? Icons.stop : Icons.play_arrow, size: 18),
-                label: Text(_running ? '停止' : '开始'),
-              ),
-            ],
+          const SizedBox(height: 12),
+          _OutboundActionBar(
+            outbound: _outbound,
+            outbounds: widget.outbounds,
+            running: _running,
+            onOutboundChanged: (v) => setState(() => _outbound = v),
+            onStart: _start,
+            onStop: _stop,
           ),
           const SizedBox(height: 8),
           Wrap(
@@ -361,7 +358,7 @@ class _QualityPanelState extends State<_QualityPanel> {
           ],
           if (_error != null) ...[
             const SizedBox(height: 12),
-            _MessageBox(_error!, error: true),
+            AppErrorBanner(message: _error!),
           ],
         ],
       ),
@@ -460,37 +457,27 @@ class _StunPanelState extends State<_StunPanel> {
   Widget build(BuildContext context) {
     final progress = _progress;
     return SectionPanel(
+      groupBackdrop: true,
       title: 'STUN 测试',
       icon: Icons.travel_explore_outlined,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextField(
+          Text('STUN 服务器', style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 6),
+          CompactTextField(
             controller: _serverCtl,
             enabled: !_running,
-            decoration: const InputDecoration(
-              labelText: 'STUN 服务器',
-              hintText: _defaultServer,
-            ),
+            decoration: const InputDecoration(hintText: _defaultServer),
           ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: _OutboundDropdown(
-                  value: _outbound,
-                  outbounds: widget.outbounds,
-                  enabled: !_running,
-                  onChanged: (v) => setState(() => _outbound = v),
-                ),
-              ),
-              const SizedBox(width: 12),
-              FilledButton.icon(
-                onPressed: _running ? _stop : _start,
-                icon: Icon(_running ? Icons.stop : Icons.play_arrow, size: 18),
-                label: Text(_running ? '停止' : '开始'),
-              ),
-            ],
+          const SizedBox(height: 12),
+          _OutboundActionBar(
+            outbound: _outbound,
+            outbounds: widget.outbounds,
+            running: _running,
+            onOutboundChanged: (v) => setState(() => _outbound = v),
+            onStart: _start,
+            onStop: _stop,
           ),
           if (_running) ...[
             const SizedBox(height: 14),
@@ -529,10 +516,64 @@ class _StunPanelState extends State<_StunPanel> {
           ],
           if (_error != null) ...[
             const SizedBox(height: 12),
-            _MessageBox(_error!, error: true),
+            AppErrorBanner(message: _error!),
           ],
         ],
       ),
+    );
+  }
+}
+
+class _OutboundActionBar extends StatelessWidget {
+  const _OutboundActionBar({
+    required this.outbound,
+    required this.outbounds,
+    required this.running,
+    required this.onOutboundChanged,
+    required this.onStart,
+    required this.onStop,
+  });
+
+  final String outbound;
+  final List<rust.OutboundEntry> outbounds;
+  final bool running;
+  final ValueChanged<String> onOutboundChanged;
+  final VoidCallback onStart;
+  final VoidCallback onStop;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final fieldHeight = CompactControlTheme.textFieldOf(context).fieldHeight;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('出站', style: theme.textTheme.titleSmall),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            Expanded(
+              child: _OutboundDropdown(
+                value: outbound,
+                outbounds: outbounds,
+                enabled: !running,
+                onChanged: onOutboundChanged,
+              ),
+            ),
+            const SizedBox(width: 12),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                minimumSize: Size(0, fieldHeight),
+                maximumSize: Size(double.infinity, fieldHeight),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              onPressed: running ? onStop : onStart,
+              icon: Icon(running ? Icons.stop : Icons.play_arrow, size: 18),
+              label: Text(running ? '停止' : '开始'),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -552,26 +593,41 @@ class _OutboundDropdown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final controlStyle = CompactControlTheme.textFieldOf(context);
+    final theme = Theme.of(context);
     final known = outbounds.any((entry) => entry.tag == value);
-    return DropdownButtonFormField<String>(
-      initialValue: known ? value : '',
-      isExpanded: true,
-      decoration: const InputDecoration(labelText: '出站'),
-      items: [
-        const DropdownMenuItem(value: '', child: Text('默认')),
-        for (final entry in outbounds)
-          DropdownMenuItem(
-            value: entry.tag,
-            child: Text(
-              entry.outboundType.isEmpty
-                  ? entry.tag
-                  : '${entry.tag}  ·  ${entry.outboundType}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-      ],
-      onChanged: enabled ? (v) => onChanged(v ?? '') : null,
+    return Theme(
+      data: theme.copyWith(
+        inputDecorationTheme: compactInputDecorationTheme(
+          context,
+          controlStyle,
+        ),
+      ),
+      child: SizedBox(
+        height: controlStyle.fieldHeight,
+        child: DropdownButtonFormField<String>(
+          initialValue: known ? value : '',
+          isExpanded: true,
+          enabled: enabled,
+          borderRadius: controlStyle.borderRadius,
+          style: controlStyle.textStyle ?? theme.textTheme.bodyMedium,
+          items: [
+            const DropdownMenuItem(value: '', child: Text('默认')),
+            for (final entry in outbounds)
+              DropdownMenuItem(
+                value: entry.tag,
+                child: Text(
+                  entry.outboundType.isEmpty
+                      ? entry.tag
+                      : '${entry.tag}  ·  ${entry.outboundType}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+          ],
+          onChanged: enabled ? (v) => onChanged(v ?? '') : null,
+        ),
+      ),
     );
   }
 }
@@ -595,44 +651,22 @@ class _ResultRows extends StatelessWidget {
                 width: 82,
                 child: Text(
                   rows[i].$1,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: scheme.onSurfaceVariant),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   rows[i].$2,
-                  style: Theme.of(context).textTheme.bodyMedium,
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(fontFeatures: kTabularFigures),
                 ),
               ),
             ],
           ),
         ],
       ],
-    );
-  }
-}
-
-class _MessageBox extends StatelessWidget {
-  const _MessageBox(this.text, {this.error = false});
-
-  final String text;
-  final bool error;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final bg = error ? scheme.errorContainer : scheme.surfaceContainerHigh;
-    final fg = error ? scheme.onErrorContainer : scheme.onSurfaceVariant;
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Text(text, style: TextStyle(color: fg)),
     );
   }
 }

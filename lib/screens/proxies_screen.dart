@@ -10,6 +10,7 @@ import '../rust_api.dart' as rust;
 import '../controller_view_state.dart';
 import '../widgets/active_listenable_builder.dart';
 import '../widgets/app_background.dart';
+import '../widgets/compact_controls.dart';
 import '../widgets/desktop_title_bar.dart';
 import '../widgets/page_body_transition.dart';
 import '../widgets/proxies_settings_menu.dart';
@@ -18,6 +19,7 @@ import '../widgets/proxy_group_header.dart';
 import '../widgets/proxy_node_tile.dart';
 import '../widgets/route_app_bar.dart';
 import '../widgets/sliver_extent_transition.dart';
+import '../widgets/status_feedback.dart';
 
 class ProxiesScreen extends StatefulWidget {
   const ProxiesScreen({
@@ -358,7 +360,11 @@ class _ProxiesScreenState extends State<ProxiesScreen> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final surfaceTheme = AppSurfaceTheme.of(context);
     return Scaffold(
+      backgroundColor: surfaceTheme.pageColor(
+        colorScheme.surfaceContainerLowest,
+      ),
       appBar: AppRouteAppBar(
         child: AppBar(
           leading: AppRouteAppBar.leadingOf(context),
@@ -377,30 +383,9 @@ class _ProxiesScreenState extends State<ProxiesScreen> {
                 valueListenable: widget.session.error,
                 builder: (_, err, _) {
                   if (err == null) return const SizedBox.shrink();
-                  return Container(
-                    margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: colorScheme.errorContainer,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.warning_rounded,
-                          color: colorScheme.onErrorContainer,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            err,
-                            style: TextStyle(
-                              color: colorScheme.onErrorContainer,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                  return AppErrorBanner(
+                    message: err,
+                    margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
                   );
                 },
               ),
@@ -646,11 +631,14 @@ class _ProxiesBodyState extends State<_ProxiesBody> {
     }
     // The target's own header pins at the viewport top, so its extent cancels
     // out of the offset — only preceding groups contribute.
+    final searchFieldHeight = CompactControlTheme.textFieldOf(context)
+        .fieldHeight;
     var offset = 8.0;
     for (final g in _groups) {
       if (identical(g, group)) break;
       offset += ProxyGroupHeader.extentFor(
         searchOpen: widget.searchOpen.contains(g.name),
+        searchFieldHeight: searchFieldHeight,
       );
       if (widget.expanded.contains(g.name)) offset += _gridExtentFor(g);
     }
@@ -671,8 +659,9 @@ class _ProxiesBodyState extends State<_ProxiesBody> {
   @override
   Widget build(BuildContext context) {
     if (_groups.isEmpty) {
-      return Center(
-        child: Text('暂无代理组', style: Theme.of(context).textTheme.bodyMedium),
+      return const AppEmptyState(
+        icon: Icons.account_tree_outlined,
+        title: '暂无代理组',
       );
     }
     return LayoutBuilder(
@@ -770,13 +759,16 @@ class _ProxiesBodyState extends State<_ProxiesBody> {
       _queueMemberLoad(group.name, group.memberCount - 1);
     }
     if (matched.isEmpty) {
+      final theme = Theme.of(context);
       return SliverToBoxAdapter(
         child: SizedBox(
           height: _emptyExtent,
           child: Center(
             child: Text(
               loaded ? '无匹配节点' : '加载中…',
-              style: Theme.of(context).textTheme.bodySmall,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
         ),
@@ -956,8 +948,9 @@ class _ProxyCardsBodyState extends State<_ProxyCardsBody> {
       builder: (context, _) {
         final groups = widget.session.proxies.groups;
         if (groups.isEmpty) {
-          return Center(
-            child: Text('暂无代理组', style: Theme.of(context).textTheme.bodyMedium),
+          return const AppEmptyState(
+            icon: Icons.account_tree_outlined,
+            title: '暂无代理组',
           );
         }
         return AppBackdropGroup(

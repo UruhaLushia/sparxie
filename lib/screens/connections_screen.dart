@@ -22,10 +22,21 @@ import '../widgets/desktop_title_bar.dart';
 import '../widgets/page_body_transition.dart';
 import '../widgets/route_app_bar.dart';
 import '../widgets/sliver_extent_transition.dart';
-import '../widgets/transient_animation.dart';
+import '../widgets/status_feedback.dart';
 
-double _lerpDouble(double begin, double end, double progress) =>
-    begin + (end - begin) * progress;
+Widget _buildConnectionsEmptyState(ConnectionsTab tab, String filter) {
+  if (filter.isNotEmpty) {
+    return const AppEmptyState(
+      icon: Icons.search_off_rounded,
+      title: '没有匹配的连接',
+      subtitle: '尝试调整或清空筛选条件',
+    );
+  }
+  return AppEmptyState(
+    icon: Icons.lan_outlined,
+    title: tab == ConnectionsTab.active ? '暂无连接' : '暂无已关闭连接',
+  );
+}
 
 typedef _ConnectionDetailsCallback = void Function(
   ConnectionRow row,
@@ -299,21 +310,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
               const SizedBox(width: 8),
               ActiveValueListenableBuilder<bool>(
                 valueListenable: widget.session.isStreaming,
-                builder: (_, live, _) => TransientAnimatedValue<double>(
-                  value: live ? 1 : 0.3,
-                  duration: const Duration(milliseconds: 200),
-                  lerp: _lerpDouble,
-                  child: Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: colorScheme.primary,
-                    ),
-                  ),
-                  builder: (_, opacity, child) =>
-                      Opacity(opacity: opacity, child: child),
-                ),
+                builder: (_, live, _) => AppLiveIndicator(live: live),
               ),
               const SizedBox(width: 10),
               Flexible(
@@ -327,8 +324,10 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
                       selector: (totals) => (totals.upload, totals.download),
                       builder: (_, totals, _) => Text(
                         '↑${formatBytes(totals.$1)}/↓${formatBytes(totals.$2)}',
-                        style: Theme.of(context).textTheme.bodySmall
-                            ?.copyWith(color: colorScheme.onSurfaceVariant),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                          fontFeatures: kTabularFigures,
+                        ),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -398,11 +397,21 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
                             segments: [
                               ButtonSegment(
                                 value: ConnectionsTab.active,
-                                label: Text('活动 ${cn.activeCount}'),
+                                label: Text(
+                                  '活动 ${cn.activeCount}',
+                                  style: const TextStyle(
+                                    fontFeatures: kTabularFigures,
+                                  ),
+                                ),
                               ),
                               ButtonSegment(
                                 value: ConnectionsTab.closed,
-                                label: Text('已关闭 ${cn.closedCount}'),
+                                label: Text(
+                                  '已关闭 ${cn.closedCount}',
+                                  style: const TextStyle(
+                                    fontFeatures: kTabularFigures,
+                                  ),
+                                ),
                               ),
                             ],
                             selected: {_tab},
@@ -492,30 +501,9 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
                 valueListenable: widget.session.error,
                 builder: (_, err, _) {
                   if (err == null) return const SizedBox.shrink();
-                  return Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 16),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: colorScheme.errorContainer,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.warning_rounded,
-                          color: colorScheme.onErrorContainer,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            err,
-                            style: TextStyle(
-                              color: colorScheme.onErrorContainer,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                  return AppErrorBanner(
+                    message: err,
+                    margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
                   );
                 },
               ),
@@ -747,16 +735,7 @@ class _ConnectionsListState extends State<_ConnectionsList> {
       return const SizedBox.expand();
     }
     if (total == 0) {
-      return Center(
-        child: Text(
-          widget.filter.isNotEmpty
-              ? '没有匹配的连接'
-              : widget.tab == ConnectionsTab.active
-              ? '暂无连接'
-              : '暂无已关闭连接',
-          style: Theme.of(context).textTheme.bodyMedium,
-        ),
-      );
+      return _buildConnectionsEmptyState(widget.tab, widget.filter);
     }
     // Local backend only: the process paths in /connections refer to the
     // backend host, so resolving icons for a remote controller is wrong.
@@ -1100,16 +1079,7 @@ class _GroupedConnectionsListState extends State<_GroupedConnectionsList> {
       return const SizedBox.expand();
     }
     if (groups.isEmpty) {
-      return Center(
-        child: Text(
-          widget.filter.isEmpty
-              ? widget.tab == ConnectionsTab.active
-                    ? '暂无连接'
-                    : '暂无已关闭连接'
-              : '没有匹配的连接',
-          style: Theme.of(context).textTheme.bodyMedium,
-        ),
-      );
+      return _buildConnectionsEmptyState(widget.tab, widget.filter);
     }
     final processIcons = widget.session.isLocalBackend
         ? widget.session.processIcons

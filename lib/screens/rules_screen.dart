@@ -12,6 +12,7 @@ import '../widgets/desktop_title_bar.dart';
 import '../widgets/route_app_bar.dart';
 import '../widgets/rule_context_menu.dart';
 import '../widgets/rule_details_panel.dart';
+import '../widgets/status_feedback.dart';
 
 /// Read-only view of the active backend's routing rules.
 ///
@@ -50,9 +51,11 @@ class _RulesScreenState extends State<_RulesView> {
   static const Duration _filterDebounce = Duration(milliseconds: 200);
 
   final ScrollController _scrollController = ScrollController();
+  final _filterController = TextEditingController();
 
   ctl.Controller? _activeKey;
   bool _loading = false;
+  bool _applyingFilter = false;
   String? _error;
   String _filter = '';
   Timer? _filterTimer;
@@ -96,6 +99,7 @@ class _RulesScreenState extends State<_RulesView> {
   @override
   void dispose() {
     _filterTimer?.cancel();
+    _filterController.dispose();
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
     super.dispose();
@@ -184,16 +188,27 @@ class _RulesScreenState extends State<_RulesView> {
     _filterTimer = Timer(_filterDebounce, () => unawaited(_applyFilter()));
   }
 
+  void _clearFilter() {
+    _filterController.clear();
+    _filterTimer?.cancel();
+    _filterTimer = null;
+    _filter = '';
+    _filterPending = true;
+    unawaited(_applyFilter());
+  }
+
   Future<void> _applyFilter() async {
+    _filterTimer?.cancel();
     _filterTimer = null;
     if (!_active) return;
-    if (_loading) {
+    if (_loading || _applyingFilter) {
       _filterPending = true;
       return;
     }
     _filterPending = false;
     final target = _target();
     if (target == null) return;
+    _applyingFilter = true;
     final filterEpoch = ++_windowEpoch;
     final requestedFilter = _filter;
     try {
@@ -217,6 +232,11 @@ class _RulesScreenState extends State<_RulesView> {
       _scheduleEnsureWindow();
     } catch (_) {
       // Filter failures are non-fatal; the list just stays as-is.
+    } finally {
+      _applyingFilter = false;
+      if (mounted && _active && _filterPending && _filterTimer == null) {
+        unawaited(_applyFilter());
+      }
     }
   }
 
@@ -334,9 +354,8 @@ class _RulesScreenState extends State<_RulesView> {
       if (local >= 0 && local < _window.length) {
         setState(() => _window[local] = _withDisabled(rule, enabled));
       }
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('切换失败:${_formatError(e)}')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('切换失败:${_formatError(e)}')));
     }
   }
 
@@ -362,6 +381,8 @@ class _RulesScreenState extends State<_RulesView> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
+      backgroundColor: AppSurfaceTheme.of(context)
+          .pageColor(scheme.surfaceContainerLowest),
       appBar: AppRouteAppBar(
         child: AppBar(
           leading: AppRouteAppBar.leadingOf(context),
@@ -377,47 +398,33 @@ class _RulesScreenState extends State<_RulesView> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
               child: CompactSearchField(
+                controller: _filterController,
                 hintText: '筛选 规则 / 类型 / 出站',
                 suffixText: '$_filtered/$_total',
                 onChanged: _onFilterChanged,
+                onClear: _clearFilter,
               ),
             ),
             if (_error != null)
-              Container(
-                margin: const EdgeInsets.symmetric(horizontal: 16),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: scheme.errorContainer,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.warning_rounded, color: scheme.onErrorContainer),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        _error!,
-                        style: TextStyle(color: scheme.onErrorContainer),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    TextButton(
-                      onPressed: _loading ? null : _load,
-                      child: const Text('重试'),
-                    ),
-                  ],
-                ),
+              AppErrorBanner(
+                message: _error!,
+                onRetry: _loading ? null : _load,
+                margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               ),
             Expanded(
               child: _loading && _window.isEmpty
                   ? const Center(child: CircularProgressIndicator())
                   : _filtered == 0
-                  ? Center(
-                      child: Text(
-                        _total == 0 ? '暂无规则' : '没有匹配的规则',
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                    )
+                  ? (_total == 0
+                        ? const AppEmptyState(
+                            icon: Icons.rule_outlined,
+                            title: '暂无规则',
+                          )
+                        : const AppEmptyState(
+                            icon: Icons.search_off_rounded,
+                            title: '没有匹配的规则',
+                            subtitle: '尝试调整或清空筛选条件',
+                          ))
                   : AppBackdropGroup(
                       child: ListView.builder(
                         controller: _scrollController,
@@ -573,9 +580,7 @@ class _RuleTile extends StatelessWidget {
                             style: Theme.of(context).textTheme.labelSmall
                                 ?.copyWith(
                                   color: scheme.onPrimaryContainer,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
+                                  fontFeatures: kTabularFigures,
                                 ),
                           ),
                         ),

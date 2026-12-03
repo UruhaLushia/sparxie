@@ -15,6 +15,7 @@ import '../widgets/desktop_title_bar.dart';
 import '../widgets/logs_settings_menu.dart';
 import '../widgets/page_body_transition.dart';
 import '../widgets/route_app_bar.dart';
+import '../widgets/status_feedback.dart';
 
 /// Renders a small window into the Rust-owned log cache. The backend keeps
 /// collecting while this page is inactive; row payloads are fetched only for
@@ -42,6 +43,7 @@ class _LogsScreenState extends State<LogsScreen> {
 
   late final ScrollController _scroll;
   final ListController _listController = ListController();
+  final TextEditingController _filterController = TextEditingController();
   final Set<BigInt> _enteringIds = <BigInt>{};
   Timer? _flushTimer;
 
@@ -84,6 +86,7 @@ class _LogsScreenState extends State<LogsScreen> {
     _cancelAutoScroll();
     _listController.removeListener(_onListLayout);
     _listController.dispose();
+    _filterController.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -569,11 +572,13 @@ class _LogsScreenState extends State<LogsScreen> {
     }
     final count = logs.length;
     if (count == 0) {
-      return Center(
-        child: Text(
-          logs.isEmpty ? '暂无日志' : '没有匹配的日志',
-          style: Theme.of(context).textTheme.bodyMedium,
-        ),
+      if (logs.isEmpty) {
+        return const AppEmptyState(icon: Icons.terminal_rounded, title: '暂无日志');
+      }
+      return const AppEmptyState(
+        icon: Icons.search_off_rounded,
+        title: '没有匹配的日志',
+        subtitle: '尝试调整过滤词或日志等级',
       );
     }
     final bottomPadding = 24 + MediaQuery.paddingOf(context).bottom;
@@ -631,7 +636,6 @@ class _LogsScreenState extends State<LogsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final logs = widget.session.logs;
     final levels = widget.store.active?.type == ctl.BackendType.singBox
         ? const ['info', 'debug', 'trace', 'warning', 'error', 'silent']
@@ -682,8 +686,13 @@ class _LogsScreenState extends State<LogsScreen> {
                       children: [
                         Expanded(
                           child: CompactSearchField(
+                            controller: _filterController,
                             hintText: '过滤消息内容',
                             onChanged: _setFilter,
+                            onClear: () {
+                              _filterController.clear();
+                              _setFilter('');
+                            },
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -695,8 +704,9 @@ class _LogsScreenState extends State<LogsScreen> {
                           onSelected: _setLevel,
                           itemBuilder: (_) => [
                             for (final level in levels)
-                              PopupMenuItem(
+                              CheckedPopupMenuItem<String>(
                                 value: level,
+                                checked: level == widget.session.logsLevel,
                                 child: Text(_levelLabel(level)),
                               ),
                           ],
@@ -710,28 +720,9 @@ class _LogsScreenState extends State<LogsScreen> {
                 valueListenable: widget.session.error,
                 builder: (_, err, _) {
                   if (err == null) return const SizedBox.shrink();
-                  return Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 16),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: scheme.errorContainer,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.warning_rounded,
-                          color: scheme.onErrorContainer,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            err,
-                            style: TextStyle(color: scheme.onErrorContainer),
-                          ),
-                        ),
-                      ],
-                    ),
+                  return AppErrorBanner(
+                    message: err,
+                    margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                   );
                 },
               ),

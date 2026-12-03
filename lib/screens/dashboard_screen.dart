@@ -1,4 +1,5 @@
 import 'dart:collection';
+import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,6 +14,7 @@ import '../widgets/desktop_title_bar.dart';
 import '../widgets/page_body_transition.dart';
 import '../widgets/route_app_bar.dart';
 import '../widgets/section_panel.dart';
+import '../widgets/status_feedback.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({
@@ -138,24 +140,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
               const SizedBox(width: 10),
               ActiveValueListenableBuilder<bool>(
                 valueListenable: widget.session.isStreaming,
-                builder: (_, live, _) => Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: live
-                        ? const Color(0xff10b981)
-                        : scheme.outlineVariant,
-                  ),
-                ),
+                builder: (_, live, _) => AppLiveIndicator(live: live),
               ),
               if (showVersion && core.isNotEmpty) ...[
                 const SizedBox(width: 10),
                 Text(
                   core,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: scheme.onSurfaceVariant),
                 ),
               ],
             ],
@@ -167,29 +159,44 @@ class _DashboardScreenState extends State<DashboardScreen> {
           bottom: false,
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final wide = constraints.maxWidth >= 640;
+              const maxContentWidth = 1040.0;
+              final horizontalPadding = math.max(
+                16.0,
+                (constraints.maxWidth - maxContentWidth) / 2,
+              );
+              final contentWidth = math.min(
+                constraints.maxWidth - 32.0,
+                maxContentWidth,
+              );
+              final supportsMemory = widget.session.supportsMemory.value;
+              final threeColumns = supportsMemory && contentWidth >= 860;
+              final twoColumns = !threeColumns && contentWidth >= 600;
               return AppBackdropGroup(
                 child: ListView(
                   addRepaintBoundaries: false,
                   addAutomaticKeepAlives: false,
                   padding: EdgeInsets.fromLTRB(
+                    horizontalPadding,
                     16,
-                    16,
-                    16,
+                    horizontalPadding,
                     24 + MediaQuery.paddingOf(context).bottom,
                   ),
                   children: [
                     if (_error != null) ...[
-                      _ErrorBanner(text: _error!),
+                      AppErrorBanner(message: _error!),
                       const SizedBox(height: 16),
                     ],
-                    if (wide)
+                    if (threeColumns || twoColumns)
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Expanded(child: _uploadCard()),
                           const SizedBox(width: 12),
                           Expanded(child: _downloadCard()),
+                          if (threeColumns) ...[
+                            const SizedBox(width: 12),
+                            Expanded(child: _memoryCard()),
+                          ],
                         ],
                       )
                     else ...[
@@ -197,11 +204,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       const SizedBox(height: 12),
                       _downloadCard(),
                     ],
-                    const SizedBox(height: 12),
-                    if (widget.session.supportsMemory.value) ...[
-                      _memoryCard(),
+                    if (!threeColumns && supportsMemory) ...[
                       const SizedBox(height: 12),
+                      _memoryCard(),
                     ],
+                    const SizedBox(height: 12),
                     _connectionsCard(),
                   ],
                 ),
@@ -259,20 +266,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
       pauseWhileScrolling: true,
       selector: (totals) =>
           (totals.connectionsIn, totals.connectionsOut, totals.count),
-      builder: (context, totals, _) {
-        final hasBreakdown = totals.$1 > 0 || totals.$2 > 0;
-        return _MetricChartCard(
-          icon: Icons.hub_outlined,
-          label: '连接',
-          value: hasBreakdown ? '${totals.$1} / ${totals.$2}' : '${totals.$3}',
-          unit: '',
-          footer: hasBreakdown ? '入站 / 出站' : null,
-          samples: const <double>[],
-          color: const Color(0xff10b981),
-          formatY: (v) => '${v.round()}',
-          showChart: false,
-        );
-      },
+      builder: (context, totals, _) => _ConnectionsSummaryCard(
+        inbound: totals.$1,
+        outbound: totals.$2,
+        activeCount: totals.$3,
+      ),
     );
   }
 
@@ -309,28 +307,154 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 }
 
-class _ErrorBanner extends StatelessWidget {
-  const _ErrorBanner({required this.text});
-  final String text;
+class _ConnectionsSummaryCard extends StatelessWidget {
+  const _ConnectionsSummaryCard({
+    required this.inbound,
+    required this.outbound,
+    required this.activeCount,
+  });
+
+  final int inbound;
+  final int outbound;
+  final int activeCount;
+
+  static const _accentColor = Color(0xff10b981);
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: scheme.errorContainer,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.warning_rounded, color: scheme.onErrorContainer),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(text, style: TextStyle(color: scheme.onErrorContainer)),
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final textTheme = theme.textTheme;
+    final hasBreakdown = inbound > 0 || outbound > 0;
+
+    return AppPanelSurface(
+      groupBackdrop: true,
+      child: RepaintBoundary(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: _accentColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.hub_outlined,
+                  size: 18,
+                  color: _accentColor,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                flex: 2,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '连接',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      hasBreakdown ? '入站 / 出站' : '活跃连接',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                flex: 3,
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: hasBreakdown
+                        ? Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _ConnectionStatItem(
+                                label: '入站',
+                                value: '$inbound',
+                              ),
+                              Container(
+                                width: 1,
+                                height: 28,
+                                margin: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                ),
+                                color: scheme.outlineVariant.withValues(
+                                  alpha: 0.45,
+                                ),
+                              ),
+                              _ConnectionStatItem(
+                                label: '出站',
+                                value: '$outbound',
+                              ),
+                            ],
+                          )
+                        : Text(
+                            '$activeCount',
+                            maxLines: 1,
+                            style: textTheme.headlineMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              height: 1.0,
+                              fontFeatures: kTabularFigures,
+                            ),
+                          ),
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
+    );
+  }
+}
+
+class _ConnectionStatItem extends StatelessWidget {
+  const _ConnectionStatItem({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final textTheme = theme.textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          style: textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+            height: 1.0,
+            fontFeatures: kTabularFigures,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -346,7 +470,6 @@ class _MetricChartCard extends StatelessWidget {
     required this.color,
     required this.formatY,
     this.footer,
-    this.showChart = true,
   });
 
   final IconData icon;
@@ -357,14 +480,13 @@ class _MetricChartCard extends StatelessWidget {
   final List<double> samples;
   final Color color;
   final String Function(double) formatY;
-  final bool showChart;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final chartMax = _maxOf(samples);
-    final peak = showChart && chartMax > 0 ? formatY(chartMax) : null;
+    final peak = chartMax > 0 ? formatY(chartMax) : null;
     final chartBackground = Color.alphaBlend(
       color.withValues(alpha: 0.025),
       scheme.surfaceContainerHigh,
@@ -423,6 +545,7 @@ class _MetricChartCard extends StatelessWidget {
                                 style: textTheme.headlineMedium?.copyWith(
                                   fontWeight: FontWeight.w700,
                                   height: 1.0,
+                                  fontFeatures: kTabularFigures,
                                 ),
                               ),
                             ),
@@ -435,6 +558,8 @@ class _MetricChartCard extends StatelessWidget {
                                   style: textTheme.titleMedium?.copyWith(
                                     color: scheme.onSurfaceVariant,
                                     fontWeight: FontWeight.w500,
+                                    height: 1.0,
+                                    fontFeatures: kTabularFigures,
                                   ),
                                 ),
                               ),
@@ -446,56 +571,58 @@ class _MetricChartCard extends StatelessWidget {
                   ),
                 ],
               ),
-              if (showChart) ...[
-                const SizedBox(height: 16),
-                Container(
-                  width: double.infinity,
-                  height: 78,
-                  decoration: BoxDecoration(
-                    color: chartBackground,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: scheme.outlineVariant.withValues(alpha: 0.25),
-                    ),
-                  ),
-                  padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
-                  child: _MetricLineChart(
-                    samples: samples,
-                    maxValue: chartMax,
-                    color: color,
-                    gridColor: scheme.outlineVariant.withValues(alpha: 0.24),
-                    pointBorderColor: chartBackground,
-                    formatY: formatY,
+              const SizedBox(height: 16),
+              Container(
+                width: double.infinity,
+                height: 78,
+                decoration: BoxDecoration(
+                  color: chartBackground,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: scheme.outlineVariant.withValues(alpha: 0.25),
                   ),
                 ),
-              ],
+                padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+                child: _MetricLineChart(
+                  samples: samples,
+                  maxValue: chartMax,
+                  color: color,
+                  gridColor: scheme.outlineVariant.withValues(alpha: 0.24),
+                  pointBorderColor: chartBackground,
+                  formatY: formatY,
+                ),
+              ),
               if (footer != null || peak != null) ...[
                 const SizedBox(height: 12),
-                Row(
-                  children: [
-                    if (footer != null)
-                      Expanded(
-                        child: Text(
-                          footer!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 26),
+                  child: Row(
+                    children: [
+                      if (footer != null)
+                        Expanded(
+                          child: Text(
+                            footer!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                              fontFeatures: kTabularFigures,
+                            ),
+                          ),
+                        )
+                      else
+                        const Spacer(),
+                      if (peak != null) ...[
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: _MetricPill(text: '峰值 $peak', color: color),
                           ),
                         ),
-                      )
-                    else
-                      const Spacer(),
-                    if (peak != null) ...[
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Align(
-                          alignment: Alignment.centerRight,
-                          child: _MetricPill(text: '峰值 $peak', color: color),
-                        ),
-                      ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ],
             ],
@@ -538,6 +665,7 @@ class _MetricPill extends StatelessWidget {
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
           color: scheme.onSurface,
           fontWeight: FontWeight.w600,
+          fontFeatures: kTabularFigures,
         ),
       ),
     );
@@ -620,7 +748,7 @@ class _MetricLineChart extends StatelessWidget {
                     color: scheme.onInverseSurface,
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+                    fontFeatures: kTabularFigures,
                   ),
                 ),
             ],

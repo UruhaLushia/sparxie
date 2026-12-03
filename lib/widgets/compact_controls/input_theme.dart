@@ -68,6 +68,7 @@ InputDecorationThemeData compactInputDecorationTheme(
     prefixStyle: theme.textTheme.bodyMedium,
     suffixStyle: theme.textTheme.bodySmall?.copyWith(
       color: scheme.onSurfaceVariant,
+      fontFeatures: const [FontFeature.tabularFigures()],
     ),
     contentPadding: EdgeInsets.symmetric(
       horizontal: 12 * style.widthScale,

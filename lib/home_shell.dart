@@ -967,14 +967,10 @@ class _StatusHeroCard extends StatelessWidget {
                       ),
                       ActiveValueListenableBuilder<bool>(
                         valueListenable: session.isStreaming,
-                        builder: (_, live, _) => Container(
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: live
-                                ? colors.accent
-                                : colors.secondary.withValues(alpha: 0.45),
+                        builder: (_, live, _) => AppLiveIndicator(
+                          live: live,
+                          offlineColor: colors.secondary.withValues(
+                            alpha: 0.45,
                           ),
                         ),
                       ),
@@ -1023,6 +1019,7 @@ class _StatusHeroCard extends StatelessWidget {
                                             ?.copyWith(
                                               color: colors.foreground,
                                               fontWeight: FontWeight.w600,
+                                              fontFeatures: kTabularFigures,
                                             ),
                                       );
                                     },
@@ -1093,6 +1090,7 @@ class _TrafficHeroCard extends StatelessWidget {
                             ?.copyWith(
                               color: colors.foreground,
                               fontWeight: FontWeight.w600,
+                              fontFeatures: kTabularFigures,
                             );
                         final arrowColor = colors.accent.withValues(
                           alpha: selected ? 0.72 : 0.8,
@@ -1228,8 +1226,11 @@ class _BadgeLabel extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
       child: Text(
         text,
-        style: Theme.of(context).textTheme.labelSmall
-            ?.copyWith(fontWeight: FontWeight.w600, color: colors.accent),
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          fontWeight: FontWeight.w600,
+          color: colors.accent,
+          fontFeatures: kTabularFigures,
+        ),
       ),
     );
   }

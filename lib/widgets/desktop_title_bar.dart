@@ -260,6 +260,20 @@ class _CustomTitleBar extends StatelessWidget {
   }
 }
 
+/// Wraps a header region so dragging it moves the window when content dragging
+/// is enabled (e.g., hidden desktop title bar mode on pages without an AppBar).
+class DesktopWindowDragArea extends StatelessWidget {
+  const DesktopWindowDragArea({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_DesktopTitleBarScope.contentDraggingOf(context)) return child;
+    return DragToMoveArea(child: child);
+  }
+}
+
 /// Place behind an AppBar's toolbar so only its unused area starts dragging.
 class DesktopAppBarDragArea extends StatelessWidget {
   const DesktopAppBarDragArea({super.key});
@@ -268,14 +282,11 @@ class DesktopAppBarDragArea extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final surfaceTheme = AppSurfaceTheme.of(context);
-    final child = _DesktopTitleBarScope.contentDraggingOf(context)
-        ? DragToMoveArea(child: const SizedBox.expand())
-        : const SizedBox.expand();
     return AppSurfaceBackdrop(
       local: true,
       child: ColoredBox(
         color: surfaceTheme.chromeColor(theme.colorScheme.surface),
-        child: child,
+        child: const DesktopWindowDragArea(child: SizedBox.expand()),
       ),
     );
   }

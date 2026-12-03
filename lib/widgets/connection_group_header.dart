@@ -9,6 +9,7 @@ import '../utils.dart';
 import 'active_listenable_builder.dart';
 import 'app_background.dart';
 import 'process_icon.dart';
+import 'status_feedback.dart';
 import 'transient_animation.dart';
 
 /// Expandable header for one process group in the grouped connections view.
@@ -148,11 +149,7 @@ class ConnectionGroupHeader extends StatelessWidget {
                           child: Text(
                             '$count',
                             style: Theme.of(context).textTheme.labelSmall
-                                ?.copyWith(
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                ),
+                                ?.copyWith(fontFeatures: kTabularFigures),
                           ),
                         ),
                       ),
@@ -192,9 +189,8 @@ class ConnectionGroupHeader extends StatelessWidget {
 
   Widget _titleText(BuildContext context, String title) => Text(
     title,
-    style: Theme.of(
-      context,
-    ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+    style: Theme.of(context).textTheme.titleSmall
+        ?.copyWith(fontWeight: FontWeight.w600),
     overflow: TextOverflow.ellipsis,
   );
 }
@@ -231,9 +227,10 @@ class _StatsLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = Theme.of(
-      context,
-    ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
+    final style = Theme.of(context).textTheme.bodySmall?.copyWith(
+      color: scheme.onSurfaceVariant,
+      fontFeatures: kTabularFigures,
+    );
     return Row(
       children: [
         Flexible(

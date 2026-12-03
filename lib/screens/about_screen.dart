@@ -7,9 +7,10 @@ import 'package:url_launcher/url_launcher.dart';
 import '../app_prefs.dart';
 import '../app_update.dart';
 import '../app_update_installer.dart';
+import '../window_state.dart';
+import '../widgets/app_background.dart';
 import '../widgets/compact_controls.dart';
 import '../widgets/desktop_title_bar.dart';
-import '../window_state.dart';
 import '../widgets/route_app_bar.dart';
 import '../widgets/section_panel.dart';
 
@@ -21,6 +22,8 @@ class AboutScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppSurfaceTheme.of(context)
+          .pageColor(Theme.of(context).colorScheme.surfaceContainerLowest),
       appBar: AppRouteAppBar(
         child: AppBar(
           leading: AppRouteAppBar.leadingOf(context),
@@ -31,30 +34,33 @@ class AboutScreen extends StatelessWidget {
       ),
       body: SafeArea(
         bottom: false,
-        child: ListView(
-          padding: EdgeInsets.fromLTRB(
-            16,
-            16,
-            16,
-            16 + MediaQuery.paddingOf(context).bottom,
-          ),
-          children: [
-            MaxWidthContent(
-              maxWidth: 720,
-              child: Column(
-                children: [
-                  const _AppIntroduction(),
-                  const SizedBox(height: 12),
-                  AppPanelSurface(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: _UpdateControls(prefs: prefs),
-                    ),
-                  ),
-                ],
-              ),
+        child: AppBackdropGroup(
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              16,
+              16,
+              16 + MediaQuery.paddingOf(context).bottom,
             ),
-          ],
+            children: [
+              MaxWidthContent(
+                maxWidth: 720,
+                child: Column(
+                  children: [
+                    const _AppIntroduction(),
+                    const SizedBox(height: 12),
+                    AppPanelSurface(
+                      groupBackdrop: true,
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: _UpdateControls(prefs: prefs),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -69,10 +75,39 @@ class _AppIntroduction extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return AppPanelSurface(
+      groupBackdrop: true,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 22),
         child: Column(
           children: [
+            Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [
+                  BoxShadow(
+                    color: scheme.shadow.withValues(alpha: 0.1),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              foregroundDecoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: scheme.outlineVariant.withValues(alpha: 0.4),
+                ),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: Image.asset(
+                  'assets/app_icon.png',
+                  width: 64,
+                  height: 64,
+                  filterQuality: FilterQuality.medium,
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
             Text(
               'Sparxie',
               style: theme.textTheme.headlineSmall?.copyWith(

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'status_feedback.dart';
+
 /// Variant of the chip-style label used by the connection list.
 /// `dot` adds a leading colored dot for the protocol/status chip.
 enum ConnectionTagVariant { solid, bordered, dot }
@@ -21,68 +23,53 @@ class ConnectionTag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final accent = color ?? scheme.secondary;
-    return switch (variant) {
-      ConnectionTagVariant.solid => Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-          decoration: BoxDecoration(
-            color: scheme.secondaryContainer.withValues(alpha: 0.6),
-            borderRadius: BorderRadius.circular(999),
-          ),
-          child: Text(
-            label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: scheme.onSecondaryContainer,
-                  height: 1.1,
-                ),
-          ),
-        ),
-      ConnectionTagVariant.bordered => Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: scheme.outlineVariant,
-              width: 1,
-            ),
-          ),
-          child: Text(
-            label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  height: 1.1,
-                ),
-          ),
-        ),
-      ConnectionTagVariant.dot => Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: accent, width: 1),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 6,
-                height: 6,
-                margin: const EdgeInsets.only(right: 6),
-                decoration: BoxDecoration(
-                  color: accent,
-                  shape: BoxShape.circle,
-                ),
-              ),
-              Text(
-                label,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: accent,
-                      height: 1.1,
-                    ),
-              ),
-            ],
-          ),
-        ),
+    final baseStyle = theme.textTheme.labelSmall?.copyWith(
+      height: 1.1,
+      fontFeatures: kTabularFigures,
+    );
+    final (background, borderColor, foreground) = switch (variant) {
+      ConnectionTagVariant.solid => (
+        scheme.secondaryContainer.withValues(alpha: 0.6),
+        null,
+        scheme.onSecondaryContainer,
+      ),
+      ConnectionTagVariant.bordered => (
+        null,
+        scheme.outlineVariant,
+        scheme.onSurfaceVariant,
+      ),
+      ConnectionTagVariant.dot => (null, accent, accent),
     };
+    final text = Text(label, style: baseStyle?.copyWith(color: foreground));
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(999),
+        border: borderColor == null
+            ? null
+            : Border.all(color: borderColor, width: 1),
+      ),
+      child: variant == ConnectionTagVariant.dot
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 6,
+                  height: 6,
+                  margin: const EdgeInsets.only(right: 6),
+                  decoration: BoxDecoration(
+                    color: foreground,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                text,
+              ],
+            )
+          : text,
+    );
   }
 }

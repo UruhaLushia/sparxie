@@ -10,9 +10,11 @@ import '../error_format.dart';
 import '../rust_api.dart' as rust;
 import '../utils.dart';
 import '../widgets/active_listenable_builder.dart';
+import '../widgets/app_background.dart';
 import '../widgets/desktop_title_bar.dart';
 import '../widgets/route_app_bar.dart';
 import '../widgets/section_panel.dart';
+import '../widgets/status_feedback.dart';
 
 class TailscaleScreen extends StatelessWidget {
   const TailscaleScreen({super.key, required this.store});
@@ -177,9 +179,8 @@ class _TailscaleScreenState extends State<_TailscaleView> {
       await call(target);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(formatError(e))));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(formatError(e))));
     } finally {
       if (mounted) setState(() => _busy.remove(key));
     }
@@ -200,9 +201,8 @@ class _TailscaleScreenState extends State<_TailscaleView> {
   Future<void> _copyAuth(String url) async {
     await Clipboard.setData(ClipboardData(text: url));
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('认证链接已复制')));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('认证链接已复制')));
   }
 
   Future<void> _logout(String endpointTag) {
@@ -246,6 +246,8 @@ class _TailscaleScreenState extends State<_TailscaleView> {
   Widget build(BuildContext context) {
     final status = _status;
     return Scaffold(
+      backgroundColor: AppSurfaceTheme.of(context)
+          .pageColor(Theme.of(context).colorScheme.surfaceContainerLowest),
       appBar: AppRouteAppBar(
         child: AppBar(
           leading: AppRouteAppBar.leadingOf(context),
@@ -256,29 +258,31 @@ class _TailscaleScreenState extends State<_TailscaleView> {
       ),
       body: SafeArea(
         bottom: false,
-        child: ListView(
-          padding: EdgeInsets.fromLTRB(
-            16,
-            16,
-            16,
-            16 + MediaQuery.paddingOf(context).bottom,
-          ),
-          children: [
-            MaxWidthContent(
-              maxWidth: 900,
-              child: _Body(
-                loading: _loading,
-                error: _error,
-                status: status,
-                busy: _busy,
-                onOpenAuth: _openAuth,
-                onCopyAuth: _copyAuth,
-                onLogout: _logout,
-                onSetExitNode: _setExitNode,
-                onPing: _showPing,
-              ),
+        child: AppBackdropGroup(
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              16,
+              16,
+              16 + MediaQuery.paddingOf(context).bottom,
             ),
-          ],
+            children: [
+              MaxWidthContent(
+                maxWidth: 900,
+                child: _Body(
+                  loading: _loading,
+                  error: _error,
+                  status: status,
+                  busy: _busy,
+                  onOpenAuth: _openAuth,
+                  onCopyAuth: _copyAuth,
+                  onLogout: _logout,
+                  onSetExitNode: _setExitNode,
+                  onPing: _showPing,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -312,13 +316,15 @@ class _Body extends StatelessWidget {
   Widget build(BuildContext context) {
     if (error != null) {
       return SectionPanel(
+        groupBackdrop: true,
         title: '状态',
         icon: Icons.vpn_lock_outlined,
-        child: _MessageBox(error!, error: true),
+        child: AppErrorBanner(message: error!),
       );
     }
     if (loading && status == null) {
       return const SectionPanel(
+        groupBackdrop: true,
         title: '状态',
         icon: Icons.vpn_lock_outlined,
         child: Padding(
@@ -331,9 +337,14 @@ class _Body extends StatelessWidget {
         status?.endpoints ?? const <rust.TailscaleEndpointStatus>[];
     if (endpoints.isEmpty) {
       return const SectionPanel(
+        groupBackdrop: true,
         title: '状态',
         icon: Icons.vpn_lock_outlined,
-        child: _MessageBox('暂无 Tailscale 端点'),
+        child: AppEmptyState(
+          icon: Icons.vpn_lock_outlined,
+          title: '暂无 Tailscale 端点',
+          compact: true,
+        ),
       );
     }
     return Column(
@@ -403,6 +414,7 @@ class _EndpointPanel extends StatelessWidget {
     ].where((row) => row.$2.trim().isNotEmpty).toList(growable: false);
 
     return SectionPanel(
+      groupBackdrop: true,
       title: title,
       icon: Icons.vpn_lock_outlined,
       child: Column(
@@ -532,9 +544,8 @@ class _AuthQrSheet extends StatelessWidget {
           children: [
             Text(
               '扫码认证',
-              style: Theme.of(
-                context,
-              ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+              style: Theme.of(context).textTheme.titleSmall
+                  ?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 12),
             Container(
@@ -556,9 +567,8 @@ class _AuthQrSheet extends StatelessWidget {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: scheme.onSurfaceVariant),
             ),
           ],
         ),
@@ -599,9 +609,8 @@ class _UserGroupBlock extends StatelessWidget {
           title,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: Theme.of(
-            context,
-          ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+          style: Theme.of(context).textTheme.titleSmall
+              ?.copyWith(fontWeight: FontWeight.w700),
         ),
         if (group.loginName.isNotEmpty && group.loginName != title) ...[
           const SizedBox(height: 2),
@@ -609,9 +618,8 @@ class _UserGroupBlock extends StatelessWidget {
             group.loginName,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: scheme.onSurfaceVariant),
           ),
         ],
         const SizedBox(height: 8),
@@ -670,9 +678,8 @@ class _PeerRow extends StatelessWidget {
                   _peerTitle(peer),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                  style: Theme.of(context).textTheme.titleSmall
+                      ?.copyWith(fontWeight: FontWeight.w600),
                 ),
                 if (meta.isNotEmpty) ...[
                   const SizedBox(height: 2),
@@ -680,9 +687,8 @@ class _PeerRow extends StatelessWidget {
                     meta,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: scheme.onSurfaceVariant),
                   ),
                 ],
                 if (traffic.isNotEmpty) ...[
@@ -693,6 +699,7 @@ class _PeerRow extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: scheme.onSurfaceVariant,
+                      fontFeatures: kTabularFigures,
                     ),
                   ),
                 ],
@@ -762,9 +769,8 @@ class _InfoRow extends StatelessWidget {
           width: 82,
           child: Text(
             label,
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: scheme.onSurfaceVariant),
           ),
         ),
         const SizedBox(width: 10),
@@ -772,7 +778,8 @@ class _InfoRow extends StatelessWidget {
           child: Text(
             value,
             softWrap: true,
-            style: Theme.of(context).textTheme.bodyMedium,
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(fontFeatures: kTabularFigures),
           ),
         ),
       ],
@@ -878,17 +885,15 @@ class _PingSheetState extends State<_PingSheet> {
             Text(
               'Ping ${widget.title}',
               textAlign: TextAlign.center,
-              style: Theme.of(
-                context,
-              ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+              style: Theme.of(context).textTheme.titleSmall
+                  ?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 2),
             Text(
               widget.peerIp,
               textAlign: TextAlign.center,
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: scheme.onSurfaceVariant),
             ),
             const SizedBox(height: 14),
             if (last == null && _error == null)
@@ -918,33 +923,11 @@ class _PingSheetState extends State<_PingSheet> {
               ),
             if (_error != null) ...[
               if (last != null) const SizedBox(height: 10),
-              _MessageBox(_error!, error: true),
+              AppErrorBanner(message: _error!),
             ],
           ],
         ),
       ),
-    );
-  }
-}
-
-class _MessageBox extends StatelessWidget {
-  const _MessageBox(this.text, {this.error = false});
-
-  final String text;
-  final bool error;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final bg = error ? scheme.errorContainer : scheme.surfaceContainerHigh;
-    final fg = error ? scheme.onErrorContainer : scheme.onSurfaceVariant;
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Text(text, style: TextStyle(color: fg)),
     );
   }
 }

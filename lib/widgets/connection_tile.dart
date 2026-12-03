@@ -11,6 +11,7 @@ import 'active_listenable_builder.dart';
 import 'app_background.dart';
 import 'connection_tag.dart';
 import 'process_icon.dart';
+import 'status_feedback.dart';
 
 /// Connection list row:
 ///   line 1: `process → host` (or just host for group members) · time · close
@@ -101,6 +102,7 @@ class ConnectionTile extends StatelessWidget {
         style: theme.textTheme.bodySmall?.copyWith(
           color: scheme.onSurfaceVariant,
           height: 1.1,
+          fontFeatures: kTabularFigures,
         ),
       );
       final ticks = timeTicks;

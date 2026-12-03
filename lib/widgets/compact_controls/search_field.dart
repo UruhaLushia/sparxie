@@ -11,6 +11,7 @@ class CompactSearchField extends StatelessWidget {
     this.controller,
     this.onClear,
     this.suffixText,
+    this.autofocus = false,
     this.style,
   });
 
@@ -19,6 +20,7 @@ class CompactSearchField extends StatelessWidget {
   final TextEditingController? controller;
   final VoidCallback? onClear;
   final String? suffixText;
+  final bool autofocus;
   final CompactControlStyle? style;
 
   @override
@@ -27,6 +29,7 @@ class CompactSearchField extends StatelessWidget {
     final clear = onClear;
     return CompactTextField(
       controller: controller,
+      autofocus: autofocus,
       style: style,
       decoration: InputDecoration(
         suffixText: suffixText,

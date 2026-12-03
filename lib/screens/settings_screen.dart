@@ -196,9 +196,8 @@ class SettingsScreen extends StatelessWidget {
         final scheme = Theme.of(context).colorScheme;
         final compactPage = MediaQuery.sizeOf(context).width < 600;
         return Scaffold(
-          backgroundColor: AppSurfaceTheme.of(
-            context,
-          ).pageColor(scheme.surfaceContainerLowest),
+          backgroundColor: AppSurfaceTheme.of(context)
+              .pageColor(scheme.surfaceContainerLowest),
           appBar: compactPage
               ? AppRouteAppBar(
                   child: AppBar(
@@ -225,18 +224,22 @@ class SettingsScreen extends StatelessWidget {
                   child: CustomScrollView(
                     slivers: [
                       if (!compact)
-                        SliverPadding(
-                          padding: EdgeInsets.fromLTRB(
-                            horizontal,
-                            28,
-                            horizontal,
-                            8,
-                          ),
-                          sliver: SliverToBoxAdapter(
-                            child: Text(
-                              '更多',
-                              style: Theme.of(context).textTheme.headlineMedium
-                                  ?.copyWith(fontWeight: FontWeight.w600),
+                        SliverToBoxAdapter(
+                          child: DesktopWindowDragArea(
+                            child: Padding(
+                              padding: EdgeInsets.fromLTRB(
+                                horizontal,
+                                28 + MediaQuery.paddingOf(context).top,
+                                horizontal,
+                                8,
+                              ),
+                              child: Text(
+                                '更多',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .headlineMedium
+                                    ?.copyWith(fontWeight: FontWeight.w600),
+                              ),
                             ),
                           ),
                         ),
@@ -375,6 +378,8 @@ class BackendSettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppSurfaceTheme.of(context)
+          .pageColor(Theme.of(context).colorScheme.surfaceContainerLowest),
       appBar: AppRouteAppBar(
         child: AppBar(
           leading: AppRouteAppBar.leadingOf(context),
@@ -385,19 +390,21 @@ class BackendSettingsScreen extends StatelessWidget {
       ),
       body: SafeArea(
         bottom: false,
-        child: ListView(
-          padding: EdgeInsets.fromLTRB(
-            16,
-            16,
-            16,
-            16 + MediaQuery.paddingOf(context).bottom,
-          ),
-          children: [
-            MaxWidthContent(
-              maxWidth: 720,
-              child: BackendSettingsPanel(store: store),
+        child: AppBackdropGroup(
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              16,
+              16,
+              16 + MediaQuery.paddingOf(context).bottom,
             ),
-          ],
+            children: [
+              MaxWidthContent(
+                maxWidth: 720,
+                child: BackendSettingsPanel(store: store),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -416,6 +423,8 @@ class AppSettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppSurfaceTheme.of(context)
+          .pageColor(Theme.of(context).colorScheme.surfaceContainerLowest),
       appBar: AppRouteAppBar(
         child: AppBar(
           leading: AppRouteAppBar.leadingOf(context),
@@ -426,19 +435,21 @@ class AppSettingsScreen extends StatelessWidget {
       ),
       body: SafeArea(
         bottom: false,
-        child: ListView(
-          padding: EdgeInsets.fromLTRB(
-            16,
-            16,
-            16,
-            16 + MediaQuery.paddingOf(context).bottom,
-          ),
-          children: [
-            MaxWidthContent(
-              maxWidth: 720,
-              child: AppSettingsPanel(prefs: prefs, session: session),
+        child: AppBackdropGroup(
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              16,
+              16,
+              16 + MediaQuery.paddingOf(context).bottom,
             ),
-          ],
+            children: [
+              MaxWidthContent(
+                maxWidth: 720,
+                child: AppSettingsPanel(prefs: prefs, session: session),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -461,6 +472,7 @@ class AppSettingsPanel extends StatelessWidget {
       builder: (context, _) {
         final showFontSettings = !kIsWeb;
         return SectionPanel(
+          groupBackdrop: true,
           title: '应用',
           icon: Icons.app_settings_alt_outlined,
           child: Column(
@@ -825,9 +837,8 @@ class _FontSetEditorState extends State<_FontSetEditor> {
       }
       if (!mounted) return;
       setState(() => _importingFont = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('字体导入失败：$e')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('字体导入失败：$e')));
     }
   }
 
@@ -1107,9 +1118,8 @@ class _CacheRowState extends State<_CacheRow> {
       widget.session.processIcons.clearAll();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('清理失败:$e')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('清理失败:$e')));
       }
     } finally {
       if (mounted) setState(() => _clearing = false);
@@ -1131,9 +1141,8 @@ class _CacheRowState extends State<_CacheRow> {
               const SizedBox(height: 2),
               Text(
                 '图标与进程信息 · $sizeText',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: scheme.onSurfaceVariant),
               ),
             ],
           ),
@@ -1209,6 +1218,7 @@ class _BackendSettingsPanelState extends State<BackendSettingsPanel> {
     final controllers = widget.store.controllers;
     final activeId = widget.store.activeId;
     return SectionPanel(
+      groupBackdrop: true,
       title: '后端',
       icon: Icons.dns_outlined,
       trailing: FilledButton.tonalIcon(

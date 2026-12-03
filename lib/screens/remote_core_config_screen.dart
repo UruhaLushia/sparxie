@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app_prefs.dart';
 import '../controller.dart' as ctl;
 import '../widgets/active_listenable_builder.dart';
+import '../widgets/app_background.dart';
 import '../widgets/basic_config_panel.dart';
 import '../widgets/desktop_title_bar.dart';
 import '../widgets/route_app_bar.dart';
@@ -31,6 +32,8 @@ class RemoteCoreConfigScreen extends StatelessWidget {
   Widget _buildScreen(BuildContext context, ctl.Controller? activeController) {
     final hideMode = prefs?.navLayout == NavLayout.cards;
     return Scaffold(
+      backgroundColor: AppSurfaceTheme.of(context)
+          .pageColor(Theme.of(context).colorScheme.surfaceContainerLowest),
       appBar: AppRouteAppBar(
         child: AppBar(
           leading: AppRouteAppBar.leadingOf(context),
@@ -41,23 +44,25 @@ class RemoteCoreConfigScreen extends StatelessWidget {
       ),
       body: SafeArea(
         bottom: false,
-        child: ListView(
-          padding: EdgeInsets.fromLTRB(
-            16,
-            16,
-            16,
-            16 + MediaQuery.paddingOf(context).bottom,
-          ),
-          children: [
-            MaxWidthContent(
-              maxWidth: 720,
-              child: BasicConfigPanel(
-                key: ValueKey((store, activeController)),
-                store: store,
-                showOutboundMode: !hideMode,
-              ),
+        child: AppBackdropGroup(
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              16,
+              16,
+              16 + MediaQuery.paddingOf(context).bottom,
             ),
-          ],
+            children: [
+              MaxWidthContent(
+                maxWidth: 720,
+                child: BasicConfigPanel(
+                  key: ValueKey((store, activeController)),
+                  store: store,
+                  showOutboundMode: !hideMode,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -5,6 +5,7 @@ import '../error_format.dart';
 import '../rust_api.dart' as rust;
 import 'compact_controls.dart';
 import 'section_panel.dart';
+import 'status_feedback.dart';
 
 /// Self-contained panel that pulls backend `/configs`, lets the user toggle
 /// the common knobs (mode, log level, lan/ipv6/sniff/tcp-concurrent, ports)
@@ -123,7 +124,6 @@ class _BasicConfigPanelState extends State<BasicConfigPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     final c = _configs;
     final readOnly = _readOnly;
     final modeChoices =
@@ -135,28 +135,7 @@ class _BasicConfigPanelState extends State<BasicConfigPanel> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (_error != null) ...[
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: colorScheme.errorContainer,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.warning_rounded,
-                  color: colorScheme.onErrorContainer,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    _error!,
-                    style: TextStyle(color: colorScheme.onErrorContainer),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          AppErrorBanner(message: _error!),
           const SizedBox(height: 16),
         ],
         if (c == null && _loading)
@@ -271,6 +250,7 @@ class _ModeSection extends StatelessWidget {
       },
     );
     return SectionPanel(
+      groupBackdrop: true,
       title: '出站模式',
       icon: Icons.alt_route,
       child: options.length <= 3
@@ -303,6 +283,7 @@ class _SwitchSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final logLevel = configs.logLevel ?? 'info';
     return SectionPanel(
+      groupBackdrop: true,
       title: '通用',
       icon: Icons.tune,
       child: Column(
@@ -428,6 +409,7 @@ class _PortsSectionState extends State<_PortsSection> {
     }
 
     return SectionPanel(
+      groupBackdrop: true,
       title: '入站端口',
       icon: Icons.cable,
       child: Column(children: rows),
@@ -436,11 +418,12 @@ class _PortsSectionState extends State<_PortsSection> {
 
   Widget _row(String label, TextEditingController c, String key) {
     final busy = widget.saving == key;
+    final fieldHeight = CompactControlTheme.textFieldOf(context).fieldHeight;
     return Row(
       children: [
         SizedBox(width: 80, child: Text(label)),
         Expanded(
-          child: TextField(
+          child: CompactTextField(
             controller: c,
             readOnly: widget.readOnly,
             keyboardType: TextInputType.number,
@@ -449,8 +432,10 @@ class _PortsSectionState extends State<_PortsSection> {
         const SizedBox(width: 8),
         FilledButton.tonal(
           style: FilledButton.styleFrom(
-            minimumSize: const Size(72, 45),
+            minimumSize: Size(72, fieldHeight),
+            maximumSize: Size(double.infinity, fieldHeight),
             padding: const EdgeInsets.symmetric(horizontal: 16),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
           onPressed: busy || widget.readOnly
               ? null
@@ -507,7 +492,12 @@ class _LogLevelRow extends StatelessWidget {
             semanticLabel: '日志级别',
             enabled: !readOnly && !busy,
             itemBuilder: (_) => [
-              for (final l in _levels) PopupMenuItem(value: l, child: Text(l)),
+              for (final l in _levels)
+                CheckedPopupMenuItem<String>(
+                  value: l,
+                  checked: l == value,
+                  child: Text(l),
+                ),
             ],
             onSelected: (v) {
               if (v != current) onChange(v);

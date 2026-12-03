@@ -8,10 +8,12 @@ import '../error_format.dart';
 import '../rust_api.dart' as rust;
 import '../utils.dart';
 import '../widgets/active_listenable_builder.dart';
+import '../widgets/app_background.dart';
 import '../widgets/app_page_route.dart';
 import '../widgets/desktop_title_bar.dart';
 import '../widgets/route_app_bar.dart';
 import '../widgets/section_panel.dart';
+import '../widgets/status_feedback.dart';
 import 'proxy_provider_nodes_screen.dart';
 
 class ResourcesScreen extends StatelessWidget {
@@ -43,37 +45,41 @@ class ResourcesScreen extends StatelessWidget {
   Widget _buildScreen(BuildContext context, ctl.Controller? activeController) {
     final body = SafeArea(
       bottom: false,
-      child: ListView(
-        padding: EdgeInsets.fromLTRB(
-          16,
-          16,
-          16,
-          16 + MediaQuery.paddingOf(context).bottom,
-        ),
-        children: [
-          MaxWidthContent(
-            maxWidth: 720,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _ProxyProviderSection(
-                  key: ValueKey(('proxy', store, activeController)),
-                  store: store,
-                  prefs: prefs,
-                ),
-                const SizedBox(height: 16),
-                _RuleProviderSection(
-                  key: ValueKey(('rule', store, activeController)),
-                  store: store,
-                ),
-              ],
-            ),
+      child: AppBackdropGroup(
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(
+            16,
+            16,
+            16,
+            16 + MediaQuery.paddingOf(context).bottom,
           ),
-        ],
+          children: [
+            MaxWidthContent(
+              maxWidth: 720,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _ProxyProviderSection(
+                    key: ValueKey(('proxy', store, activeController)),
+                    store: store,
+                    prefs: prefs,
+                  ),
+                  const SizedBox(height: 16),
+                  _RuleProviderSection(
+                    key: ValueKey(('rule', store, activeController)),
+                    store: store,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
     if (compact) return body;
     return Scaffold(
+      backgroundColor: AppSurfaceTheme.of(context)
+          .pageColor(Theme.of(context).colorScheme.surfaceContainerLowest),
       appBar: AppRouteAppBar(
         child: AppBar(
           leading: AppRouteAppBar.leadingOf(context),
@@ -328,6 +334,7 @@ class _ProxyProviderSectionState extends State<_ProxyProviderSection> {
       builder: (context, _) {
         final style = widget.prefs.proxyProviderStyle;
         return SectionPanel(
+          groupBackdrop: true,
           title: _isSurgeController ? '策略组' : '代理订阅',
           icon: Icons.cloud_queue_outlined,
           trailing: _ProviderActions(
@@ -498,6 +505,7 @@ class _RuleProviderSectionState extends State<_RuleProviderSection> {
     required List<_RuleProvider> items,
   }) {
     return SectionPanel(
+      groupBackdrop: true,
       title: title,
       icon: icon,
       trailing: _ProviderActions(
@@ -512,6 +520,9 @@ class _RuleProviderSectionState extends State<_RuleProviderSection> {
         error: _error,
         empty: items.isEmpty,
         emptyText: emptyText,
+        emptyIcon: icon == Icons.rule
+            ? Icons.rule_outlined
+            : Icons.code_rounded,
         children: [
           for (final provider in items)
             _RuleProviderTile(
@@ -568,37 +579,20 @@ class _ProviderBody extends StatelessWidget {
     required this.error,
     required this.empty,
     required this.emptyText,
+    this.emptyIcon = Icons.cloud_off_outlined,
     required this.children,
   });
   final bool loading;
   final String? error;
   final bool empty;
   final String emptyText;
+  final IconData emptyIcon;
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     if (error != null) {
-      return Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: scheme.errorContainer,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(
-          children: [
-            Icon(Icons.warning_rounded, color: scheme.onErrorContainer),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                error!,
-                style: TextStyle(color: scheme.onErrorContainer),
-              ),
-            ),
-          ],
-        ),
-      );
+      return AppErrorBanner(message: error!);
     }
     if (loading) {
       return const Padding(
@@ -607,17 +601,7 @@ class _ProviderBody extends StatelessWidget {
       );
     }
     if (empty) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 18),
-        child: Center(
-          child: Text(
-            emptyText,
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-          ),
-        ),
-      );
+      return AppEmptyState(icon: emptyIcon, title: emptyText, compact: true);
     }
     return Column(
       children: [
@@ -712,6 +696,7 @@ class _LiquidProxyProviderTile extends StatelessWidget {
         : _subscriptionRemainingProgress(subscription);
     final secondaryStyle = theme.textTheme.bodySmall?.copyWith(
       color: scheme.onSurfaceVariant,
+      fontFeatures: kTabularFigures,
     );
     const radius = BorderRadius.all(Radius.circular(12));
 
@@ -869,6 +854,7 @@ class _ProxyProviderHeader extends StatelessWidget {
                 ].join('  ·  '),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: scheme.onSurfaceVariant,
+                  fontFeatures: kTabularFigures,
                 ),
                 overflow: TextOverflow.ellipsis,
               ),
@@ -915,9 +901,10 @@ class _SubscriptionUsage extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final progress = _subscriptionUsedProgress(info);
-    final style = Theme.of(
-      context,
-    ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
+    final style = Theme.of(context).textTheme.bodySmall?.copyWith(
+      color: scheme.onSurfaceVariant,
+      fontFeatures: kTabularFigures,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1024,9 +1011,8 @@ class _RuleProviderTile extends StatelessWidget {
             children: [
               Text(
                 provider.name,
-                style: Theme.of(
-                  context,
-                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                style: Theme.of(context).textTheme.titleSmall
+                    ?.copyWith(fontWeight: FontWeight.w600),
                 overflow: TextOverflow.ellipsis,
               ),
               const SizedBox(height: 2),
@@ -1040,9 +1026,10 @@ class _RuleProviderTile extends StatelessWidget {
                   if (provider.ruleCount > 0) '${provider.ruleCount} 条',
                   if (updated.isNotEmpty) updated,
                 ].join('  ·  '),
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  fontFeatures: kTabularFigures,
+                ),
                 overflow: TextOverflow.ellipsis,
               ),
             ],
