@@ -14,6 +14,7 @@ use tokio::sync::Mutex as AsyncMutex;
 
 use crate::MihomoError;
 use crate::cache::db::{self, ICONS};
+use crate::utils::tls::http_client_builder;
 
 /// 1 day; entries older than this trigger a background refetch.
 pub const TTL: Duration = Duration::from_secs(24 * 60 * 60);
@@ -61,9 +62,8 @@ pub fn set_allow_insecure(allow_insecure: bool) -> Result<(), MihomoError> {
 }
 
 fn build_client(allow_insecure: bool) -> Result<Client, MihomoError> {
-    Client::builder()
+    http_client_builder(allow_insecure)
         .timeout(Duration::from_secs(15))
-        .danger_accept_invalid_certs(allow_insecure)
         .build()
         .map_err(|e| MihomoError::Other(format!("icon http client build: {e}")))
 }

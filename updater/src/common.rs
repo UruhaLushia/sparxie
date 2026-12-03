@@ -40,7 +40,7 @@ pub fn verify_sha256(path: &Path, expected: &str) -> Result<()> {
         }
         hasher.update(&buffer[..count]);
     }
-    let actual = format!("{:x}", hasher.finalize());
+    let actual = hex::encode(hasher.finalize());
     if actual != expected {
         bail!("update package SHA-256 mismatch");
     }

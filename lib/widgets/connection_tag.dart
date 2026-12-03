@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Variant of the chip-style label used by the connection list.
 /// `dot` adds a leading colored dot for the protocol/status chip.

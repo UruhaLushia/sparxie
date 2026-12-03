@@ -8,7 +8,7 @@ permissions:
 
 env:
   RUST_TOOLCHAIN: stable
-  FRB_VERSION: '2.12.0'
+  FRB_VERSION: '2.13.0'
 
 jobs:
   verify:

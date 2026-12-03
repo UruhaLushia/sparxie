@@ -1,9 +1,8 @@
-import 'dart:async';
-
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../platform_capabilities.dart';
+import '../window_state.dart';
 import 'app_background.dart';
 
 class DesktopTitleBarFrame extends StatefulWidget {
@@ -22,11 +21,11 @@ class DesktopTitleBarFrame extends StatefulWidget {
   State<DesktopTitleBarFrame> createState() => _DesktopTitleBarFrameState();
 }
 
-class _DesktopTitleBarFrameState extends State<DesktopTitleBarFrame>
-    with WindowListener {
+class _DesktopTitleBarFrameState extends State<DesktopTitleBarFrame> {
   var _maximized = false;
   var _fullScreen = false;
   var _listening = false;
+  ListenerId? _listenerId;
 
   @override
   void initState() {
@@ -45,7 +44,8 @@ class _DesktopTitleBarFrameState extends State<DesktopTitleBarFrame>
 
   @override
   void dispose() {
-    if (_listening) windowManager.removeListener(this);
+    removeDesktopWindowListener(_listenerId);
+    _listenerId = null;
     super.dispose();
   }
 
@@ -56,36 +56,37 @@ class _DesktopTitleBarFrameState extends State<DesktopTitleBarFrame>
     if (shouldListen == _listening) return;
     _listening = shouldListen;
     if (shouldListen) {
-      windowManager.addListener(this);
-      unawaited(_syncWindowState());
+      _listenerId = addDesktopWindowListener(_onWindowEvent);
+      _syncWindowState();
     } else {
-      windowManager.removeListener(this);
+      removeDesktopWindowListener(_listenerId);
+      _listenerId = null;
     }
   }
 
-  Future<void> _syncWindowState() async {
-    final (maximized, fullScreen) = await (
-      windowManager.isMaximized(),
-      windowManager.isFullScreen(),
-    ).wait;
-    if (!mounted) return;
-    setState(() {
-      _maximized = maximized;
-      _fullScreen = fullScreen;
-    });
+  void _syncWindowState() {
+    final window = currentDesktopWindow();
+    if (window == null) return;
+    _maximized = window.isMaximized;
+    _fullScreen = window.isFullScreen;
   }
 
-  @override
-  void onWindowMaximize() => setState(() => _maximized = true);
-
-  @override
-  void onWindowUnmaximize() => setState(() => _maximized = false);
-
-  @override
-  void onWindowEnterFullScreen() => setState(() => _fullScreen = true);
-
-  @override
-  void onWindowLeaveFullScreen() => setState(() => _fullScreen = false);
+  void _onWindowEvent(WindowEvent event) {
+    if (!mounted) return;
+    switch (event) {
+      case WindowMaximizedEvent():
+        if (!_maximized) setState(() => _maximized = true);
+      case WindowRestoredEvent():
+        final maximized = currentDesktopWindow()?.isMaximized ?? false;
+        if (maximized != _maximized) setState(() => _maximized = maximized);
+      case WindowEnteredFullScreenEvent():
+        if (!_fullScreen) setState(() => _fullScreen = true);
+      case WindowExitedFullScreenEvent():
+        if (_fullScreen) setState(() => _fullScreen = false);
+      default:
+        break;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -121,16 +122,10 @@ class _MacCustomTitleBarState extends State<_MacCustomTitleBar> {
   @override
   void initState() {
     super.initState();
-    unawaited(_loadTitleBarHeight());
-  }
-
-  Future<void> _loadTitleBarHeight() async {
-    try {
-      final height = await windowManager.getTitleBarHeight();
-      if (!mounted || height <= 0) return;
-      setState(() => _height = height.toDouble());
-    } catch (_) {
-      // Keep the standard logical-point fallback if native sizing is unavailable.
+    final window = currentDesktopWindow();
+    if (window != null) {
+      final height = window.contentBounds.y - window.bounds.y;
+      if (height > 0) _height = height.roundToDouble();
     }
   }
 
@@ -232,21 +227,22 @@ class _CustomTitleBar extends StatelessWidget {
                       children: [
                         WindowCaptionButton.minimize(
                           brightness: brightness,
-                          onPressed: windowManager.minimize,
+                          onPressed: () => currentDesktopWindow()?.minimize(),
                         ),
                         if (maximized)
                           WindowCaptionButton.unmaximize(
                             brightness: brightness,
-                            onPressed: windowManager.unmaximize,
+                            onPressed: () =>
+                                currentDesktopWindow()?.unmaximize(),
                           )
                         else
                           WindowCaptionButton.maximize(
                             brightness: brightness,
-                            onPressed: windowManager.maximize,
+                            onPressed: () => currentDesktopWindow()?.maximize(),
                           ),
                         WindowCaptionButton.close(
                           brightness: brightness,
-                          onPressed: windowManager.close,
+                          onPressed: closeDesktopWindow,
                         ),
                       ],
                     ),
@@ -273,7 +269,7 @@ class DesktopAppBarDragArea extends StatelessWidget {
     final theme = Theme.of(context);
     final surfaceTheme = AppSurfaceTheme.of(context);
     final child = _DesktopTitleBarScope.contentDraggingOf(context)
-        ? const DragToMoveArea(child: SizedBox.expand())
+        ? DragToMoveArea(child: const SizedBox.expand())
         : const SizedBox.expand();
     return AppSurfaceBackdrop(
       local: true,

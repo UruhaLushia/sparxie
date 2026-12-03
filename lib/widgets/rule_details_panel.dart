@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../rust_api.dart' as rust;
 import 'anchored_details_panel_surface.dart';

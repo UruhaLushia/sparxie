@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 typedef TransientValueLerp<T> = T Function(T begin, T end, double progress);
 typedef TransientValueBuilder<T> =

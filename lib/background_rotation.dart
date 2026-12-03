@@ -6,8 +6,9 @@ import 'package:window_manager/window_manager.dart';
 
 import 'app_prefs.dart';
 import 'platform_capabilities.dart';
+import 'window_state.dart';
 
-class BackgroundRotationController with WidgetsBindingObserver, WindowListener {
+class BackgroundRotationController with WidgetsBindingObserver {
   BackgroundRotationController(this._prefs);
 
   final AppPrefs _prefs;
@@ -16,6 +17,7 @@ class BackgroundRotationController with WidgetsBindingObserver, WindowListener {
   bool _hasEnteredForeground = false;
   bool _leftForeground = false;
   bool _advancing = false;
+  ListenerId? _windowListenerId;
 
   void start() {
     if (_started) return;
@@ -23,7 +25,9 @@ class BackgroundRotationController with WidgetsBindingObserver, WindowListener {
     final state = WidgetsBinding.instance.lifecycleState;
     _hasEnteredForeground = state == null || state == AppLifecycleState.resumed;
     WidgetsBinding.instance.addObserver(this);
-    if (isDesktopPlatform) windowManager.addListener(this);
+    if (isDesktopPlatform) {
+      _windowListenerId = addDesktopWindowListener(_onWindowEvent);
+    }
     unawaited(_advance(BackgroundRotationTrigger.appLaunch));
   }
 
@@ -31,7 +35,10 @@ class BackgroundRotationController with WidgetsBindingObserver, WindowListener {
     if (!_started) return;
     _started = false;
     WidgetsBinding.instance.removeObserver(this);
-    if (isDesktopPlatform) windowManager.removeListener(this);
+    if (isDesktopPlatform) {
+      removeDesktopWindowListener(_windowListenerId);
+      _windowListenerId = null;
+    }
   }
 
   @override
@@ -49,11 +56,18 @@ class BackgroundRotationController with WidgetsBindingObserver, WindowListener {
     }
   }
 
-  @override
-  void onWindowMinimize() => _leaveForeground();
-
-  @override
-  void onWindowRestore() => _enterForeground();
+  void _onWindowEvent(WindowEvent event) {
+    switch (event) {
+      case WindowMinimizedEvent():
+        _leaveForeground();
+      case WindowRestoredEvent():
+        if (!(currentDesktopWindow()?.isMinimized ?? false)) {
+          _enterForeground();
+        }
+      default:
+        break;
+    }
+  }
 
   void _leaveForeground() {
     if (_hasEnteredForeground) _leftForeground = true;

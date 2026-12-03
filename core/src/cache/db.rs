@@ -9,11 +9,11 @@
 //! redb is pure-Rust and synchronous, so every call hops to the blocking
 //! pool. The database is opened once and shared for the process lifetime.
 
-use std::path::PathBuf;
-use std::sync::OnceLock;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use redb::{Database, ReadableTable, TableDefinition};
+use redb::{Database, DatabaseError, ReadableDatabase, ReadableTable, TableDefinition};
 
 use crate::MihomoError;
 
@@ -22,18 +22,35 @@ pub const PROC_ICONS: TableDefinition<'_, &str, &[u8]> = TableDefinition::new("p
 pub const PROC_NAMES: TableDefinition<'_, &str, &str> = TableDefinition::new("proc_names");
 
 static DB: OnceLock<Database> = OnceLock::new();
+static DB_INIT: Mutex<()> = Mutex::new(());
 
 /// Open the shared database under `cache_dir`. Idempotent — the first
 /// successful call wins and the path is fixed for the process lifetime.
 pub fn init(cache_dir: PathBuf) -> Result<(), MihomoError> {
+    let _guard = DB_INIT.lock().expect("cache db init lock poisoned");
     if DB.get().is_some() {
         return Ok(());
     }
-    std::fs::create_dir_all(&cache_dir).map_err(|e| {
+    let db = open_cache(&cache_dir)?;
+    let _ = DB.set(db);
+    Ok(())
+}
+
+fn open_cache(cache_dir: &Path) -> Result<Database, MihomoError> {
+    std::fs::create_dir_all(cache_dir).map_err(|e| {
         MihomoError::Other(format!("create cache dir {}: {e}", cache_dir.display()))
     })?;
-    let db = Database::create(cache_dir.join("cache.redb"))
-        .map_err(|e| MihomoError::Other(format!("open cache db: {e}")))?;
+    let path = cache_dir.join("cache.redb");
+    let db = match Database::create(&path) {
+        Err(DatabaseError::UpgradeRequired(_)) => {
+            // The old format contains only disposable cache entries.
+            std::fs::remove_file(&path)
+                .map_err(|e| MihomoError::Other(format!("remove old cache db: {e}")))?;
+            Database::create(&path)
+        }
+        result => result,
+    }
+    .map_err(|e| MihomoError::Other(format!("open cache db: {e}")))?;
     // Ensure tables exist so reads before any write don't error.
     let txn = db
         .begin_write()
@@ -47,8 +64,7 @@ pub fn init(cache_dir: PathBuf) -> Result<(), MihomoError> {
     }
     txn.commit()
         .map_err(|e| MihomoError::Other(format!("cache db commit: {e}")))?;
-    let _ = DB.set(db);
-    Ok(())
+    Ok(db)
 }
 
 fn db() -> Result<&'static Database, MihomoError> {
@@ -214,4 +230,38 @@ pub fn unstamp(value: &[u8]) -> Option<(u64, &[u8])> {
 
 pub fn age(created_secs: u64) -> Duration {
     Duration::from_secs(now_secs().saturating_sub(created_secs))
+}
+
+#[cfg(test)]
+mod tests {
+    use redb::ReadableTableMetadata;
+
+    use super::*;
+
+    #[test]
+    fn rebuilds_cache_from_redb_2() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("cache.redb");
+        {
+            let old = redb_legacy::Database::create(&path).unwrap();
+            let txn = old.begin_write().unwrap();
+            txn.open_table(redb_legacy::TableDefinition::<&str, &str>::new(
+                "proc_names",
+            ))
+            .unwrap()
+            .insert("old-process", "Old name")
+            .unwrap();
+            txn.commit().unwrap();
+        }
+        assert!(matches!(
+            Database::create(&path),
+            Err(DatabaseError::UpgradeRequired(_))
+        ));
+
+        let db = open_cache(dir.path()).unwrap();
+        let txn = db.begin_read().unwrap();
+        assert_eq!(txn.open_table(ICONS).unwrap().len().unwrap(), 0);
+        assert_eq!(txn.open_table(PROC_ICONS).unwrap().len().unwrap(), 0);
+        assert_eq!(txn.open_table(PROC_NAMES).unwrap().len().unwrap(), 0);
+    }
 }

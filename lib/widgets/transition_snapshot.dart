@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Uses a transient texture while a short transition is moving on a high
 /// refresh-rate display. The live subtree is restored immediately afterward.

@@ -3,3 +3,4 @@ pub(crate) mod error;
 pub(crate) mod image;
 pub(crate) mod regex;
 pub(crate) mod text;
+pub(crate) mod tls;

@@ -1,10 +1,9 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_gamepads/flutter_gamepads.dart';
+import 'package:material_ui/material_ui.dart';
 
 enum GamepadNavigationAction {
   back,
@@ -357,17 +356,8 @@ class DirectionalFocusNavigatorObserver extends NavigatorObserver {
   }
 }
 
-// The Android plugin flips vertical Hat/stick axes before the Dart normalizer
-// flips them again. Compensate only for gamepad events; keyboard and remote
-// logical-key directions remain unchanged.
-final _gamepadUpDirection = defaultTargetPlatform == TargetPlatform.android
-    ? TraversalDirection.down
-    : TraversalDirection.up;
-final _gamepadDownDirection = defaultTargetPlatform == TargetPlatform.android
-    ? TraversalDirection.up
-    : TraversalDirection.down;
-final _focusUpIntent = GamepadDirectionalFocusIntent(_gamepadUpDirection);
-final _focusDownIntent = GamepadDirectionalFocusIntent(_gamepadDownDirection);
+const _focusUpIntent = GamepadDirectionalFocusIntent(TraversalDirection.up);
+const _focusDownIntent = GamepadDirectionalFocusIntent(TraversalDirection.down);
 const _focusLeftIntent = GamepadDirectionalFocusIntent(TraversalDirection.left);
 const _focusRightIntent = GamepadDirectionalFocusIntent(
   TraversalDirection.right,

@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'error.dart';
@@ -9,6 +9,7 @@ part of 'error.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
@@ -20,7 +21,7 @@ mixin _$MihomoError {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is MihomoError);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is MihomoError);
 }
 
 
@@ -29,7 +30,7 @@ int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-  return 'MihomoError()';
+    return 'MihomoError()';
 }
 
 
@@ -214,16 +215,18 @@ $MihomoError_InvalidUrlCopyWith<MihomoError_InvalidUrl> get copyWith => _$Mihomo
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is MihomoError_InvalidUrl&&(identical(other.field0, field0) || other.field0 == field0));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is MihomoError_InvalidUrl&&(identical(other.field0, field0) || other.field0 == field0));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,field0);
+int get hashCode {
+    return Object.hash(runtimeType,field0);
+}
 
 @override
 String toString() {
-  return 'MihomoError.invalidUrl(field0: $field0)';
+    return 'MihomoError.invalidUrl(field0: $field0)';
 }
 
 
@@ -281,16 +284,18 @@ $MihomoError_InvalidRegexCopyWith<MihomoError_InvalidRegex> get copyWith => _$Mi
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is MihomoError_InvalidRegex&&(identical(other.pattern, pattern) || other.pattern == pattern)&&(identical(other.message, message) || other.message == message));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is MihomoError_InvalidRegex&&(identical(other.pattern, pattern) || other.pattern == pattern)&&(identical(other.message, message) || other.message == message));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,pattern,message);
+int get hashCode {
+    return Object.hash(runtimeType,pattern,message);
+}
 
 @override
 String toString() {
-  return 'MihomoError.invalidRegex(pattern: $pattern, message: $message)';
+    return 'MihomoError.invalidRegex(pattern: $pattern, message: $message)';
 }
 
 
@@ -349,16 +354,18 @@ $MihomoError_UpstreamCopyWith<MihomoError_Upstream> get copyWith => _$MihomoErro
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is MihomoError_Upstream&&(identical(other.status, status) || other.status == status)&&(identical(other.body, body) || other.body == body));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is MihomoError_Upstream&&(identical(other.status, status) || other.status == status)&&(identical(other.body, body) || other.body == body));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,status,body);
+int get hashCode {
+    return Object.hash(runtimeType,status,body);
+}
 
 @override
 String toString() {
-  return 'MihomoError.upstream(status: $status, body: $body)';
+    return 'MihomoError.upstream(status: $status, body: $body)';
 }
 
 
@@ -416,16 +423,18 @@ $MihomoError_NetworkCopyWith<MihomoError_Network> get copyWith => _$MihomoError_
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is MihomoError_Network&&(identical(other.field0, field0) || other.field0 == field0));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is MihomoError_Network&&(identical(other.field0, field0) || other.field0 == field0));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,field0);
+int get hashCode {
+    return Object.hash(runtimeType,field0);
+}
 
 @override
 String toString() {
-  return 'MihomoError.network(field0: $field0)';
+    return 'MihomoError.network(field0: $field0)';
 }
 
 
@@ -482,16 +491,18 @@ $MihomoError_InvalidJsonCopyWith<MihomoError_InvalidJson> get copyWith => _$Miho
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is MihomoError_InvalidJson&&(identical(other.field0, field0) || other.field0 == field0));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is MihomoError_InvalidJson&&(identical(other.field0, field0) || other.field0 == field0));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,field0);
+int get hashCode {
+    return Object.hash(runtimeType,field0);
+}
 
 @override
 String toString() {
-  return 'MihomoError.invalidJson(field0: $field0)';
+    return 'MihomoError.invalidJson(field0: $field0)';
 }
 
 
@@ -548,16 +559,18 @@ $MihomoError_OtherCopyWith<MihomoError_Other> get copyWith => _$MihomoError_Othe
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is MihomoError_Other&&(identical(other.field0, field0) || other.field0 == field0));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is MihomoError_Other&&(identical(other.field0, field0) || other.field0 == field0));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,field0);
+int get hashCode {
+    return Object.hash(runtimeType,field0);
+}
 
 @override
 String toString() {
-  return 'MihomoError.other(field0: $field0)';
+    return 'MihomoError.other(field0: $field0)';
 }
 
 

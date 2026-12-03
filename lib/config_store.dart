@@ -17,13 +17,13 @@ class JsonStore {
 
   /// In-memory store with no backing file — for tests. Saves are no-ops.
   @visibleForTesting
-  JsonStore.memory()
-      : _file = null,
-        _root = {};
+  JsonStore.memory() : _file = null, _root = {};
 
   final File? _file;
   final Map<String, dynamic> _root;
   Timer? _saveTimer;
+  Future<void>? _activeFlush;
+  bool _flushQueued = false;
 
   static const _saveDebounce = Duration(milliseconds: 200);
 
@@ -63,13 +63,28 @@ class JsonStore {
     _saveTimer?.cancel();
     final file = _file;
     if (file == null) return;
+    if (_activeFlush != null) {
+      _flushQueued = true;
+      await _activeFlush;
+      return;
+    }
+    final done = Completer<void>();
+    _activeFlush = done.future;
+    const encoder = JsonEncoder.withIndent('  ');
     try {
-      const encoder = JsonEncoder.withIndent('  ');
-      final tmp = File('${file.path}.tmp');
-      await tmp.writeAsString(encoder.convert(_root), flush: true);
-      await tmp.rename(file.path);
-    } catch (e) {
-      if (kDebugMode) debugPrint('config save failed: $e');
+      do {
+        _flushQueued = false;
+        try {
+          final tmp = File('${file.path}.tmp');
+          await tmp.writeAsString(encoder.convert(_root), flush: true);
+          await tmp.rename(file.path);
+        } catch (e) {
+          if (kDebugMode) debugPrint('config save failed: $e');
+        }
+      } while (_flushQueued);
+    } finally {
+      _activeFlush = null;
+      done.complete();
     }
   }
 }

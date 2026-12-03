@@ -2,16 +2,18 @@ import 'dart:async';
 import 'dart:io' show File, Platform;
 
 import 'package:app_links/app_links.dart';
-import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show CupertinoPageTransitionsBuilder, GlobalCupertinoLocalizations;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:flutter_gamepads/flutter_gamepads.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     as frb;
 import 'package:gamepads/gamepads.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'app_paths.dart';
 import 'app_prefs.dart';
@@ -70,7 +72,7 @@ Future<void> main() async {
   // Restore the desktop window's saved size / position / maximized state.
   // No-op on mobile and web — `WindowState.bind` short-circuits there.
   final titleBarConfig = _windowTitleBarConfig(prefs.desktopTitleBarMode);
-  final windowState = await WindowState.bind(
+  final windowState = WindowState.bind(
     config,
     titleBarHidden: titleBarConfig.titleBarHidden,
     windowButtonVisibility: titleBarConfig.windowButtonVisibility,
@@ -134,11 +136,9 @@ Future<void> main() async {
     if (nextTitleBarMode != titleBarMode) {
       titleBarMode = nextTitleBarMode;
       final titleBarConfig = _windowTitleBarConfig(nextTitleBarMode);
-      unawaited(
-        windowState?.setTitleBarHidden(
-          titleBarConfig.titleBarHidden,
-          windowButtonVisibility: titleBarConfig.windowButtonVisibility,
-        ),
+      windowState?.setTitleBarHidden(
+        titleBarConfig.titleBarHidden,
+        windowButtonVisibility: titleBarConfig.windowButtonVisibility,
       );
     }
     final next = prefs.allowInsecureOnlineResources;
@@ -416,11 +416,7 @@ class _MihomoControllerAppState extends State<MihomoControllerApp> {
     if (axis != GamepadAxis.rightStickX && axis != GamepadAxis.rightStickY) {
       return;
     }
-    final value =
-        axis == GamepadAxis.rightStickY &&
-            defaultTargetPlatform == TargetPlatform.android
-        ? -event.value
-        : event.value;
+    final value = event.value;
     if (value.abs() > 0.16) activateDirectionalNavigation();
     _navigationInputController.updateScrollAxis(
       horizontal: axis == GamepadAxis.rightStickX ? value : null,

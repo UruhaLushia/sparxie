@@ -4,6 +4,7 @@ use reqwest::{Client, Method, Url};
 use serde_json::Value;
 
 use crate::MihomoError;
+use crate::utils::tls::http_client_builder;
 
 #[derive(Clone, Debug)]
 pub struct SurgeTarget {
@@ -31,9 +32,8 @@ impl SurgeClient {
             base.push('/');
         }
         let base = Url::parse(&base).map_err(|e| MihomoError::InvalidUrl(e.to_string()))?;
-        let http = Client::builder()
+        let http = http_client_builder(allow_insecure)
             .timeout(Duration::from_secs(15))
-            .danger_accept_invalid_certs(allow_insecure)
             .gzip(true)
             .brotli(true)
             .deflate(true)

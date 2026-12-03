@@ -11,6 +11,7 @@ use reqwest::{Client, Method, Url};
 use serde_json::Value;
 
 use crate::MihomoError;
+use crate::utils::tls::http_client_builder;
 
 use transport::Transport;
 pub use ws::{WsStream, read_ws_text};
@@ -34,9 +35,8 @@ impl MihomoClient {
         // reqwest is only used for TCP; IPC uses a small HTTP/1 sender pool.
         let http = if transport.is_tcp() {
             Some(
-                Client::builder()
+                http_client_builder(allow_insecure)
                     .timeout(Duration::from_secs(15))
-                    .danger_accept_invalid_certs(allow_insecure)
                     .gzip(true)
                     .brotli(true)
                     .deflate(true)

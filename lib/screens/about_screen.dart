@@ -1,15 +1,15 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:window_manager/window_manager.dart';
 
 import '../app_prefs.dart';
 import '../app_update.dart';
 import '../app_update_installer.dart';
 import '../widgets/compact_controls.dart';
 import '../widgets/desktop_title_bar.dart';
+import '../window_state.dart';
 import '../widgets/route_app_bar.dart';
 import '../widgets/section_panel.dart';
 
@@ -360,7 +360,7 @@ class _UpdateControlsState extends State<_UpdateControls> {
         _downloadProgress = null;
       });
       if (launch == AppUpdateLaunch.closeApplication) {
-        await windowManager.close();
+        closeDesktopWindow();
       }
     } catch (error) {
       if (!mounted) return;
@@ -380,9 +380,8 @@ class _UpdateControlsState extends State<_UpdateControls> {
       mode: LaunchMode.externalApplication,
     );
     if (!launched && mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('无法打开发布页面')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('无法打开发布页面')));
     }
   }
 }
